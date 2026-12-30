@@ -1,4 +1,16 @@
         // --- WRAPPER FUNCTIONS ---
+        if (typeof cleanTeamName !== 'function') {
+            function cleanTeamName(name) {
+                if (!name) return "";
+                return String(name)
+                    .replace(/\s*\((Neutral|Bowl|CFP|N)\)\s*/gi, "")
+                    .replace(/^@\s*/, "")
+                    .replace(/^#\d+\s*/, "")
+                    .replace(/^\(\d+\)\s*/, "")
+                    .replace(/\s*\(\d+-\d+(?:-\d+)?\)/, "")
+                    .trim();
+            }
+        }
         const getActivePicks = () => currentSport === 'CFB' ? cfbPicks : nflPicks;
         const getActiveWeeklyPicks = () => currentSport === 'CFB' ? cfbWeeklyPicks : nflWeeklyPicks;
         const getActiveResults = () => currentSport === 'CFB' ? cfbActualResults : nflActualResults;
@@ -9,8 +21,42 @@
         const getActiveWinTotals = () => currentSport === 'CFB' ? cfbWinTotals : nflWinTotals;
         const getActiveTeams = () => currentSport === 'CFB' ? cfbTeams : nflTeams;
         const getActiveLeaderboard = () => currentSport === 'CFB' ? cfbLeaderboardData : nflLeaderboardData;
+        function getEffectiveGamePick(gameOrKey, weeklyPicks, seasonPicks) {
+            const key = typeof gameOrKey === 'string' ? gameOrKey : gameOrKey?.gameKey;
+            if (!key) return null;
+            const isPost = (typeof gameOrKey === 'object' && Boolean(gameOrKey?.isPostseason)) || /\((Bowl|CFP)\)$/i.test(key);
+            if (weeklyPicks && weeklyPicks[key]) return weeklyPicks[key];
+            if (isPost) return null;
+            return seasonPicks ? (seasonPicks[key] || null) : null;
+        }
+        const CFB_BOWLS_WEEK = 15;
+        const isBowlsWeek = (weekNum, sport = currentSport) => sport === 'CFB' && Number(weekNum) === CFB_BOWLS_WEEK;
+        const getWeekLabel = (weekNum, sport = currentSport) => isBowlsWeek(weekNum, sport) ? 'Bowls' : `Week ${weekNum}`;
+        function syncWeekSelectOptions(selectEl, totalWeeks, defaultWeek = actualCurrentWeek) {
+            if (!selectEl) return;
+            const prevValue = selectEl.value;
+            const expectedLastLabel = getWeekLabel(totalWeeks);
+            const currentLastLabel = selectEl.options.length ? selectEl.options[selectEl.options.length - 1].text : '';
+            if (selectEl.options.length !== totalWeeks || currentLastLabel !== expectedLastLabel) {
+                selectEl.innerHTML = '';
+                for (let w = 1; w <= totalWeeks; w++) {
+                    selectEl.add(new Option(getWeekLabel(w), w));
+                }
+                const prevNum = parseInt(prevValue, 10);
+                if (Number.isInteger(prevNum) && prevNum >= 1 && prevNum <= totalWeeks && currentLastLabel !== '') {
+                    selectEl.value = prevNum;
+                } else {
+                    selectEl.value = defaultWeek;
+                }
+            }
+        }
         const isP4Game = game => currentSport !== 'CFB' || (p4CfbSchools.has(game.home) || p4CfbSchools.has(game.away));
-        const getGamesForPicks = weekNum => (getActiveGamesByWeek()[weekNum] || []).filter(isP4Game);
+        const isCfpPostseasonGame = game => Boolean(game && (game.postseasonType === 'CFP' || /\(CFP\)$/i.test(game.gameKey || '')));
+        const getGamesForPicks = weekNum => {
+            const games = getActiveGamesByWeek()[weekNum] || [];
+            if (isBowlsWeek(weekNum)) return games;
+            return games.filter(isP4Game);
+        };
 
         function updateEspnRecord(sport, team, rec) {
             if (!rec || !team) return;
@@ -31,7 +77,7 @@
         function getTeamCurrentRecord(team, sport = currentSport) {
             if (!team) return '0-0';
             const clean = cleanTeamName(team);
-            const mapped = teamNameMapper[clean] || clean;
+            const mapped = (typeof teamNameMapper !== 'undefined' && teamNameMapper[clean]) ? teamNameMapper[clean] : clean;
             let resolvedSport = sport;
             if (!resolvedSport) {
                 if (typeof fbsSchools !== 'undefined' && fbsSchools.includes(clean)) resolvedSport = 'CFB';
@@ -39,7 +85,7 @@
                 else resolvedSport = 'CFB';
             }
 
-            const gamesByWeek = resolvedSport === 'CFB' ? cfbGamesByWeek : nflGamesByWeek;
+            const gamesByWeek = resolvedSport === 'CFB' ? (typeof cfbGamesByWeek !== 'undefined' ? cfbGamesByWeek : null) : (typeof nflGamesByWeek !== 'undefined' ? nflGamesByWeek : null);
             let wins = 0;
             let losses = 0;
             let ties = 0;
@@ -87,12 +133,14 @@
                 const espnParts = espnRec.split('-').map(Number);
                 const espnTotal = espnParts.reduce((a, b) => a + (isNaN(b) ? 0 : b), 0);
                 if (espnTotal > calcTotal) {
-                    const cleanedEspn = espnRec.replace(/-0$/, '');
-                    const [w, l] = cleanedEspn.split('-');
-                    if (w !== undefined && l !== undefined) {
-                        return `${w}-${l}`;
+                    const rawParts = String(espnRec).split('-');
+                    if (rawParts.length === 3 && rawParts[2] === '0') {
+                        return `${rawParts[0]}-${rawParts[1]}`;
                     }
-                    return cleanedEspn;
+                    if (rawParts.length >= 2) {
+                        return `${rawParts[0]}-${rawParts[1]}`;
+                    }
+                    return espnRec;
                 }
             }
 
@@ -104,7 +152,7 @@
             const clean = cleanTeamName(team);
             const homeClean = cleanTeamName(game.home);
             const awayClean = cleanTeamName(game.away);
-            const mapped = teamNameMapper[clean] || clean;
+            const mapped = (typeof teamNameMapper !== 'undefined' && teamNameMapper[clean]) ? teamNameMapper[clean] : clean;
 
             let rank = null;
             if (homeClean === clean || homeClean === mapped) {
@@ -186,6 +234,13 @@
             return db.ref(path + currentUser).update({ username: currentUser, bonusBets: value, timestamp: new Date().toISOString() })
                 .then(() => showSaveToast())
                 .catch(error => console.error('Immediate bonus bets save failed:', error));
+        }
+
+        function saveBracketPicksImmediately(value) {
+            if (!currentUser) return Promise.resolve();
+            return db.ref('leaderboard/' + currentUser).update({ username: currentUser, cfpBracketPicks: value, timestamp: new Date().toISOString() })
+                .then(() => showSaveToast('Bracket Pick Saved'))
+                .catch(error => console.error('Immediate CFP bracket save failed:', error));
         }
         function getActiveSeasonGameKeys() {
             const gameKeys = new Set();
@@ -288,7 +343,10 @@
             
             if (!document.getElementById('section-weekly').classList.contains('hidden')) renderWeeklySchedule();
             if (!document.getElementById('section-bonus').classList.contains('hidden')) renderBonusSchedule();
-            if (!document.getElementById('section-playoffs').classList.contains('hidden')) renderPlayoffs();
+            const livePlayoffsSec = document.getElementById('section-playoffs');
+            if (livePlayoffsSec && !livePlayoffsSec.classList.contains('hidden') && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
+            const preseasonPlayoffsSec = document.getElementById('section-preseason-playoffs');
+            if (preseasonPlayoffsSec && !preseasonPlayoffsSec.classList.contains('hidden')) renderPlayoffs();
             if (!document.getElementById('section-leaderboard').classList.contains('hidden')) renderLeaderboard();
             if (!document.getElementById('section-results').classList.contains('hidden')) calculateAccuracy();
             if (!document.getElementById('section-variance').classList.contains('hidden')) renderVariance();
@@ -313,7 +371,7 @@
             let homeCount = 0;
             const activeWeeklyPicks = (typeof getActiveWeeklyPicks === 'function') ? getActiveWeeklyPicks() : {};
             const activePicks = (typeof getActivePicks === 'function') ? getActivePicks() : {};
-            const myCurrentPick = activeWeeklyPicks[gameKey] || activePicks[gameKey];
+            const myCurrentPick = getEffectiveGamePick(gameKey, activeWeeklyPicks, activePicks);
 
             const countedUsers = new Set();
 
@@ -322,7 +380,7 @@
                 countedUsers.add(player.username);
                 const pick = (player.username === currentUser && myCurrentPick)
                     ? myCurrentPick
-                    : ((player.weeklyPicks && player.weeklyPicks[gameKey]) || (player.picks && player.picks[gameKey]));
+                    : getEffectiveGamePick(gameKey, player.weeklyPicks, player.picks);
 
                 if (pick === awayTeam) awayCount++;
                 else if (pick === homeTeam) homeCount++;
@@ -462,16 +520,17 @@
             const myName = currentUser || 'Player';
             const sportEmoji = currentSport === 'CFB' ? '🏈' : '🛡️';
 
+            const weekLabel = getWeekLabel(week);
             const lines = [];
-            lines.push(`${sportEmoji} ${myName}'s ${currentSport} Week ${week} Picks`);
-            lines.push('━━━━━━━━━━━━━━━━━━━━━');
+            lines.push(`${sportEmoji} ${myName}'s ${currentSport} ${weekLabel} Picks`);
+            lines.push('━━━━━━━━━━');
 
             let pickedCount = 0;
             let wonCount = 0;
             let lostCount = 0;
 
             games.forEach(game => {
-                const pick = activeWeeklyPicks[game.gameKey] || activePicks[game.gameKey];
+                const pick = getEffectiveGamePick(game, activeWeeklyPicks, activePicks);
                 if (!pick) return;
                 pickedCount++;
 
@@ -507,9 +566,9 @@
             });
 
             if (pickedCount === 0) {
-                lines.push(`(No picks locked in for Week ${week} yet)`);
+                lines.push(`(No picks locked in for ${weekLabel} yet)`);
             } else {
-                lines.push('━━━━━━━━━━━━━━━━━━━━━');
+                lines.push('━━━━━━━━━━');
                 const finalized = wonCount + lostCount;
                 if (finalized > 0) {
                     const acc = Math.round((wonCount / finalized) * 100);
@@ -518,7 +577,7 @@
                     lines.push(`Picks: ${pickedCount} of ${games.length} Matchups Selected`);
                 }
             }
-            lines.push(`Shared via ${currentSport} Pick'em`);
+            lines.push('Shared via https://cfb-pick--em-d47c6.web.app/');
 
             return lines.join('\n');
         }
@@ -537,9 +596,10 @@
             const myName = currentUser || 'Bettor';
             const bankroll = (typeof calculateBankroll === 'function') ? calculateBankroll(bonusBets) : { total: 0 };
 
+            const weekLabel = getWeekLabel(week);
             const lines = [];
-            lines.push(`💰 ${myName}'s ${currentSport} Week ${week} Bet Slip`);
-            lines.push('━━━━━━━━━━━━━━━━━━━━━');
+            lines.push(`💰 ${myName}'s ${currentSport} ${weekLabel} Bet Slip`);
+            lines.push('━━━━━━━━━━');
 
             let wagersFound = 0;
             let wonCount = 0;
@@ -630,9 +690,9 @@
             });
 
             if (wagersFound === 0) {
-                lines.push(`(No wagers placed for Week ${week} yet)`);
+                lines.push(`(No wagers placed for ${weekLabel} yet)`);
             } else {
-                lines.push('━━━━━━━━━━━━━━━━━━━━━');
+                lines.push('━━━━━━━━━━');
                 const finalized = wonCount + lostCount + pushCount;
                 if (finalized > 0) {
                     const profitStr = totalSettledProfit >= 0
@@ -645,7 +705,7 @@
                 }
                 lines.push(`Total Bankroll: $${bankroll.total.toFixed(2)}`);
             }
-            lines.push(`Shared via ${currentSport} Sportsbook`);
+            lines.push('Shared via https://cfb-pick--em-d47c6.web.app/');
 
             return lines.join('\n');
         }
@@ -669,7 +729,7 @@
 
             const lines = [];
             lines.push(`🏆 ${myName}'s CFB Week ${week} Top 25 Ballot`);
-            lines.push('━━━━━━━━━━━━━━━━━━━━━');
+            lines.push('━━━━━━━━━━');
 
             if (!teams || teams.length === 0) {
                 lines.push('(No Top 25 ranking submitted for this week yet)');
@@ -682,8 +742,8 @@
                 });
             }
 
-            lines.push('━━━━━━━━━━━━━━━━━━━━━');
-            lines.push('Submitted via CFB Top 25 Community Ballot');
+            lines.push('━━━━━━━━━━');
+            lines.push('Shared via https://cfb-pick--em-d47c6.web.app/');
 
             return lines.join('\n');
         }
@@ -775,3 +835,45 @@
 
 
 
+
+// Shared in-memory cache + deduplicated JSON fetcher + debounce utility
+const _jsonMemoryCache = new Map();
+const _jsonInFlight = new Map();
+
+async function fetchJsonWithCache(url, cacheKey = url, ttlMs = 30 * 60 * 1000) {
+    if (_jsonMemoryCache.has(cacheKey)) return _jsonMemoryCache.get(cacheKey);
+    if (typeof PickEmCache !== 'undefined') {
+        const stored = PickEmCache.get(cacheKey);
+        if (stored) {
+            _jsonMemoryCache.set(cacheKey, stored);
+            return stored;
+        }
+    }
+    if (_jsonInFlight.has(cacheKey)) return _jsonInFlight.get(cacheKey);
+
+    const promise = fetch(url).then(async res => {
+        if (!res.ok) throw new Error(`Failed to load ${url} (${res.status})`);
+        const data = await res.json();
+        _jsonMemoryCache.set(cacheKey, data);
+        if (typeof PickEmCache !== 'undefined' && ttlMs > 0) {
+            PickEmCache.set(cacheKey, data, ttlMs);
+        }
+        return data;
+    }).finally(() => {
+        _jsonInFlight.delete(cacheKey);
+    });
+
+    _jsonInFlight.set(cacheKey, promise);
+    return promise;
+}
+
+function debounceFn(fn, delayMs = 200) {
+    let timerId = null;
+    return (...args) => {
+        if (timerId) clearTimeout(timerId);
+        timerId = setTimeout(() => {
+            timerId = null;
+            fn(...args);
+        }, delayMs);
+    };
+}

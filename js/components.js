@@ -338,4 +338,687 @@ function renderUpsetAlertBadge(game, options = {}) {
     return '';
 }
 
+// ==========================================
+// 14. SPECIAL GAME BADGES ENGINE
+// ==========================================
+
+const cfbRivalryDatabase = {
+    // Top Named Rivalries (Specific Rivalry Name exists)
+    "Michigan vs Ohio State": { rivalryName: "The Game" },
+    "Alabama vs Auburn": { rivalryName: "Iron Bowl", trophyName: "Foy-ODK Trophy" },
+    "Oklahoma vs Texas": { rivalryName: "Red River Rivalry", trophyName: "Golden Hat" },
+    "Mississippi State vs Ole Miss": { rivalryName: "Egg Bowl", trophyName: "Golden Egg" },
+    "Army vs Navy": { rivalryName: "Army-Navy Game" },
+    "Georgia vs Georgia Tech": { rivalryName: "Clean, Old-Fashioned Hate", trophyName: "Governor's Cup" },
+    "Florida vs Georgia": { rivalryName: "Cocktail Party", trophyName: "Okefenokee Oar" },
+    "BYU vs Utah": { rivalryName: "Holy War", trophyName: "Beehive Boot" },
+    "Oregon vs Oregon State": { rivalryName: "Civil War", trophyName: "Platypus Trophy" },
+    "Washington vs Washington State": { rivalryName: "Apple Cup", trophyName: "Apple Cup" },
+    "UCLA vs USC": { rivalryName: "Battle for Los Angeles", trophyName: "Victory Bell" },
+    "California vs Stanford": { rivalryName: "Big Game", trophyName: "Stanford Axe" },
+    "Pitt vs West Virginia": { rivalryName: "Backyard Brawl" },
+    "Pittsburgh vs West Virginia": { rivalryName: "Backyard Brawl" },
+    "Baylor vs TCU": { rivalryName: "The Revivalry" },
+    "SMU vs TCU": { rivalryName: "Battle for the Iron Skillet", trophyName: "Iron Skillet" },
+    "Oklahoma vs Oklahoma State": { rivalryName: "Bedlam", trophyName: "Bedlam Bell" },
+    "Arizona vs Arizona State": { rivalryName: "Duel in the Desert", trophyName: "Territorial Cup" },
+    "Colorado vs Colorado State": { rivalryName: "Rocky Mountain Showdown", trophyName: "Centennial Trophy" },
+    "Kansas vs Missouri": { rivalryName: "Border War", trophyName: "Indian War Drum" },
+    "Kansas vs Kansas State": { rivalryName: "Sunflower Showdown", trophyName: "Governor's Cup" },
+    "Clemson vs South Carolina": { rivalryName: "Palmetto Bowl", trophyName: "Hardee's Trophy" },
+    "Florida vs Florida State": { rivalryName: "Sunshine Showdown", trophyName: "Florida Cup" },
+    "Florida State vs Miami": { rivalryName: "Miami-FSU Rivalry" },
+    "Florida vs Miami": { rivalryName: "Battle for the Canoe", trophyName: "Seminole War Canoe" },
+    "Virginia vs Virginia Tech": { rivalryName: "Commonwealth Clash", trophyName: "Commonwealth Cup" },
+    "Kentucky vs Louisville": { rivalryName: "Governor's Cup", trophyName: "Governor's Cup" },
+    "Alabama vs Tennessee": { rivalryName: "Third Saturday in October" },
+    "Auburn vs Georgia": { rivalryName: "Deep South's Oldest Rivalry" },
+    "LSU vs Ole Miss": { rivalryName: "Magnolia Bowl", trophyName: "Magnolia Bowl Trophy" },
+    "Arkansas vs Texas": { rivalryName: "Southwest Classic Rivalry" },
+    "Arkansas vs Texas A&M": { rivalryName: "Southwest Classic" },
+    "Texas vs Texas A&M": { rivalryName: "Lone Star Showdown" },
+    "Arkansas vs Missouri": { rivalryName: "Battle Line Rivalry", trophyName: "Battle Line Trophy" },
+    "Appalachian State vs Georgia Southern": { rivalryName: "Deeper Than Hate" },
+    "South Florida vs UCF": { rivalryName: "War on I-4" },
+    "Memphis vs Ole Miss": { rivalryName: "Mid-South Rivalry" },
+    "Middle Tennessee vs Western Kentucky": { rivalryName: "100 Miles of Hate" },
+    "Louisiana vs Louisiana-Monroe": { rivalryName: "Battle on the Bayou" },
+    "Georgia Southern vs Georgia State": { rivalryName: "Modern Day Hate" },
+    "Bowling Green vs Toledo": { rivalryName: "Battle of I-75", trophyName: "Peace Pipe" },
+    "Miami (OH) vs Ohio": { rivalryName: "Battle of the Bricks" },
+    "New Mexico vs New Mexico State": { rivalryName: "Rio Grande Rivalry" },
+    "Duke vs North Carolina": { rivalryName: "Battle for the Victory Bell", trophyName: "Victory Bell" },
+    "North Carolina vs Virginia": { rivalryName: "South's Oldest Rivalry" },
+    "Penn State vs Pitt": { rivalryName: "Keystone Classic" },
+    "Penn State vs Pittsburgh": { rivalryName: "Keystone Classic" },
+    "Colorado vs Nebraska": { rivalryName: "Colorado-Nebraska Rivalry" },
+    "Colorado vs Utah": { rivalryName: "Rumble in the Rockies" },
+    "Notre Dame vs USC": { rivalryName: "Jeweled Shillelagh Rivalry", trophyName: "Jeweled Shillelagh" },
+    "Boston College vs Notre Dame": { rivalryName: "Holy War", trophyName: "Ireland Trophy" },
+    "Tennessee vs Vanderbilt": { rivalryName: "Tennessee-Vanderbilt Rivalry" },
+    "Kentucky vs Tennessee": { rivalryName: "Battle for the Beer Barrel" },
+
+    // Trophy Games (No separate famous rivalry name -> "Battle for the {Trophy Name}")
+    "Indiana vs Purdue": { trophyName: "Old Oaken Bucket" },
+    "Minnesota vs Wisconsin": { trophyName: "Paul Bunyan's Axe" },
+    "Michigan vs Minnesota": { trophyName: "Little Brown Jug" },
+    "Iowa vs Minnesota": { trophyName: "Floyd of Rosedale" },
+    "Iowa vs Wisconsin": { trophyName: "Heartland Trophy" },
+    "Iowa vs Nebraska": { trophyName: "Heroes Trophy" },
+    "Iowa vs Iowa State": { trophyName: "Cy-Hawk Trophy" },
+    "Illinois vs Northwestern": { trophyName: "Land of Lincoln Trophy" },
+    "Illinois vs Purdue": { trophyName: "Purdue Cannon" },
+    "Michigan State vs Penn State": { trophyName: "Land Grant Trophy" },
+    "Indiana vs Michigan State": { trophyName: "Old Brass Spittoon" },
+    "Michigan vs Michigan State": { trophyName: "Paul Bunyan Trophy" },
+    "Michigan State vs Notre Dame": { trophyName: "Megaphone Trophy" },
+    "Notre Dame vs Purdue": { trophyName: "Shillelagh Trophy" },
+    "Notre Dame vs Stanford": { trophyName: "Legends Trophy" },
+    "Arkansas vs LSU": { trophyName: "Golden Boot" },
+    "Texas vs Texas Tech": { trophyName: "Chancellor's Spurs" },
+    "Nevada vs UNLV": { trophyName: "Fremont Cannon" },
+    "Cincinnati vs Louisville": { trophyName: "Keg of Nails" },
+    "Air Force vs Navy": { trophyName: "Commander-in-Chief's Trophy" },
+    "Air Force vs Army": { trophyName: "Commander-in-Chief's Trophy" },
+    "Boise State vs Fresno State": { trophyName: "Milk Can" },
+    "North Texas vs SMU": { trophyName: "Safeway Bowl" },
+    "Colorado State vs Wyoming": { trophyName: "Bronze Boot" },
+    "Utah State vs Wyoming": { trophyName: "Bridger's Rifle" },
+    "Hawaii vs Wyoming": { trophyName: "Paniolo Trophy" },
+    "Fresno State vs San Jose State": { trophyName: "Valley Trophy" },
+    "BYU vs Utah State": { trophyName: "Old Wagon Wheel" },
+    "Akron vs Kent State": { trophyName: "Wagon Wheel" },
+    "Marshall vs Ohio": { trophyName: "Bell" },
+    "Ball State vs Northern Illinois": { trophyName: "Bronze Stalk Trophy" },
+    "Central Michigan vs Western Michigan": { trophyName: "Victory Cannon" },
+    "Florida State vs Virginia": { trophyName: "Jefferson-Eppes Trophy" },
+    "Boston College vs Clemson": { trophyName: "O'Rourke-McFadden Trophy" },
+    "Memphis vs UAB": { trophyName: "Bones" },
+    "South Alabama vs Troy": { trophyName: "Belt" },
+    "Houston vs Rice": { trophyName: "Bayou Bucket" },
+    "Illinois vs Missouri": { trophyName: "Arch Trophy" },
+    "Cincinnati vs Miami (OH)": { trophyName: "Victory Bell" },
+
+    // Famous Rivalries with No Unique Name or Trophy -> "RIVALRY"
+    "NC State vs North Carolina": { isRivalry: true },
+    "Duke vs NC State": { isRivalry: true },
+    "Duke vs Wake Forest": { isRivalry: true },
+    "North Carolina vs Wake Forest": { isRivalry: true },
+    "NC State vs Wake Forest": { isRivalry: true },
+    "Auburn vs LSU": { isRivalry: true },
+    "LSU vs Texas A&M": { isRivalry: true },
+    "Georgia vs South Carolina": { isRivalry: true },
+    "Florida vs Tennessee": { isRivalry: true },
+    "Georgia vs Tennessee": { isRivalry: true },
+    "Ohio State vs Penn State": { isRivalry: true },
+    "Nebraska vs Oklahoma": { isRivalry: true },
+    "Maryland vs Penn State": { isRivalry: true },
+    "Rutgers vs Princeton": { isRivalry: true },
+    "Clemson vs Georgia Tech": { isRivalry: true },
+    "Clemson vs Florida State": { isRivalry: true },
+    "Notre Dame vs Michigan": { isRivalry: true },
+
+    // NFL Major Rivalries
+    "Chicago Bears vs Green Bay Packers": { rivalryName: "NFL's Oldest Rivalry" },
+    "Green Bay Packers vs Minnesota Vikings": { rivalryName: "Border Battle" },
+    "Cincinnati Bengals vs Cleveland Browns": { rivalryName: "Battle of Ohio" },
+    "Cleveland Browns vs Pittsburgh Steelers": { rivalryName: "Turnpike Rivalry" },
+    "Baltimore Ravens vs Pittsburgh Steelers": { isRivalry: true },
+    "Dallas Cowboys vs Philadelphia Eagles": { isRivalry: true },
+    "Dallas Cowboys vs Washington Commanders": { isRivalry: true },
+    "Dallas Cowboys vs New York Giants": { isRivalry: true },
+    "New York Giants vs Philadelphia Eagles": { isRivalry: true },
+    "Kansas City Chiefs vs Las Vegas Raiders": { isRivalry: true },
+    "San Francisco 49ers vs Seattle Seahawks": { isRivalry: true },
+    "Los Angeles Rams vs San Francisco 49ers": { isRivalry: true },
+    "Atlanta Falcons vs New Orleans Saints": { isRivalry: true },
+    "New England Patriots vs New York Jets": { isRivalry: true },
+    "Denver Broncos vs Las Vegas Raiders": { isRivalry: true },
+    "Denver Broncos vs Kansas City Chiefs": { isRivalry: true }
+};
+
+function normalizeRivalryTeam(name) {
+    if (!name) return "";
+    let clean = (typeof cleanTeamName === 'function') ? cleanTeamName(name) : String(name).trim();
+    if (typeof teamNameMapper !== 'undefined' && teamNameMapper[clean]) {
+        clean = teamNameMapper[clean];
+    }
+    const aliases = {
+        'Mississippi': 'Ole Miss',
+        'Pittsburgh': 'Pitt',
+        'Southern California': 'USC',
+        'Texas Christian': 'TCU',
+        'Central Florida': 'UCF',
+        'Southern Methodist': 'SMU',
+        'Louisiana State': 'LSU',
+        'Pennsylvania State': 'Penn State',
+        'North Carolina State': 'NC State',
+        'Miami (FL)': 'Miami',
+        'Miami Florida': 'Miami',
+        'San José State': 'San Jose State',
+        'Hawai\'i': 'Hawaii',
+        'Massachusetts': 'UMass',
+        'Brigham Young': 'BYU',
+        'UT San Antonio': 'UTSA',
+        'Texas-San Antonio': 'UTSA',
+        'Texas-El Paso': 'UTEP',
+        'Ohio St': 'Ohio State',
+        'Penn St': 'Penn State',
+        'Mich State': 'Michigan State',
+        'Mich St': 'Michigan State',
+        'Fla State': 'Florida State',
+        'Fla St': 'Florida State',
+        'Wash State': 'Washington State',
+        'Wash St': 'Washington State',
+        'Oregon St': 'Oregon State',
+        'Miss State': 'Mississippi State',
+        'Miss St': 'Mississippi State',
+        'Okla State': 'Oklahoma State',
+        'Okla St': 'Oklahoma State',
+        'Kansas St': 'Kansas State',
+        'Ariz State': 'Arizona State',
+        'Ariz St': 'Arizona State',
+        'Colo State': 'Colorado State',
+        'Colo St': 'Colorado State',
+        'Georgia St': 'Georgia State',
+        'Fresno St': 'Fresno State',
+        'Boise St': 'Boise State',
+        'San Diego St': 'San Diego State',
+        'Utah St': 'Utah State',
+        'N.C. State': 'NC State',
+        'Bowling Green St': 'Bowling Green',
+        'Bowling Green State': 'Bowling Green'
+    };
+    if (aliases[clean]) clean = aliases[clean];
+    return clean;
+}
+
+/**
+ * Evaluates Rivalry & Trophy information for a game.
+ * Rule: If rivalry name exists -> use rivalry name.
+ * Else if trophy exists -> "Battle for the {Trophy Name}".
+ * Else if known rivalry -> "RIVALRY".
+ */
+function getGameRivalryInfo(game) {
+    if (!game) return { isRivalry: false };
+    const teamA = game.away || '';
+    const teamB = game.home || '';
+    const normA = normalizeRivalryTeam(teamA);
+    const normB = normalizeRivalryTeam(teamB);
+    const pairKey = [normA, normB].sort().join(" vs ");
+
+    const match = cfbRivalryDatabase[pairKey] || null;
+    const headline = String(game.headline || '').trim();
+
+    if (match) {
+        if (match.rivalryName) {
+            return {
+                isRivalry: true,
+                hasSpecificName: true,
+                label: match.rivalryName.toUpperCase(),
+                icon: "swords",
+                tooltip: `${match.rivalryName}: ${game.away} vs ${game.home}`
+            };
+        }
+        if (match.trophyName) {
+            const cleanTrophy = match.trophyName.replace(/^battle for the\s+/i, '');
+            const trophyLabel = `Battle for the ${cleanTrophy}`;
+            return {
+                isRivalry: true,
+                hasSpecificName: false,
+                label: trophyLabel.toUpperCase(),
+                icon: "trophy",
+                tooltip: `${trophyLabel}: ${game.away} vs ${game.home}`
+            };
+        }
+        return {
+            isRivalry: true,
+            hasSpecificName: false,
+            label: "RIVALRY",
+            icon: "swords",
+            tooltip: `Rivalry Matchup: ${game.away} vs ${game.home}`
+        };
+    }
+
+    // Dynamic ESPN notes / headline fallback
+    if (headline) {
+        if (/battle for the/i.test(headline)) {
+            return {
+                isRivalry: true,
+                hasSpecificName: false,
+                label: headline.toUpperCase(),
+                icon: "trophy",
+                tooltip: `${headline}: ${game.away} vs ${game.home}`
+            };
+        }
+        if (/trophy|cup|bucket|axe|jug|boot|cannon|bell/i.test(headline)) {
+            const cleanTrophy = headline.replace(/^the\s+/i, '').replace(/\s+game$/i, '');
+            const trophyLabel = `Battle for the ${cleanTrophy}`;
+            return {
+                isRivalry: true,
+                hasSpecificName: false,
+                label: trophyLabel.toUpperCase(),
+                icon: "trophy",
+                tooltip: `${trophyLabel}: ${game.away} vs ${game.home}`
+            };
+        }
+        if (/bowl|rivalry|clash|showdown|brawl|college football playoff/i.test(headline) && !/super bowl/i.test(headline)) {
+            return {
+                isRivalry: true,
+                hasSpecificName: true,
+                label: headline.toUpperCase(),
+                icon: "swords",
+                tooltip: `${headline}: ${game.away} vs ${game.home}`
+            };
+        }
+    }
+
+    return { isRivalry: false };
+}
+
+/**
+ * Evaluates Ranked Matchup & Tier 2: Top 10 Matchup.
+ * Both teams ranked in AP Top 25 -> "RANKED MATCHUP"
+ * Both teams in Top 10 -> "TOP 10 MATCHUP"
+ */
+function getGameRankedInfo(game) {
+    if (!game || currentSport !== 'CFB') return { isRankedMatchup: false };
+    const homeRank = (typeof getGameTeamRank === 'function') ? getGameTeamRank(game, game.home) : null;
+    const awayRank = (typeof getGameTeamRank === 'function') ? getGameTeamRank(game, game.away) : null;
+
+    if (homeRank !== null && homeRank >= 1 && homeRank <= 25 &&
+        awayRank !== null && awayRank >= 1 && awayRank <= 25) {
+        const isTop10 = (homeRank <= 10 && awayRank <= 10);
+        return {
+            isRankedMatchup: true,
+            isTop10: isTop10,
+            label: isTop10 ? "TOP 10 MATCHUP" : "RANKED MATCHUP",
+            icon: isTop10 ? "crown" : "shield",
+            homeRank: homeRank,
+            awayRank: awayRank,
+            tooltip: isTop10 
+                ? `Top 10 Showdown: #${awayRank} ${game.away} at #${homeRank} ${game.home}`
+                : `Ranked Matchup: #${awayRank} ${game.away} at #${homeRank} ${game.home}`
+        };
+    }
+
+    return { isRankedMatchup: false };
+}
+
+/**
+ * Evaluates Toss-Up (Spread of less than 7 points).
+ */
+function getGameTossUpInfo(game) {
+    if (!game) return { isTossUp: false };
+    let spreadVal = null;
+    if (game.spread !== null && game.spread !== undefined && game.spread !== '') {
+        const parsed = typeof game.spread === 'number' ? game.spread : parseFloat(String(game.spread).replace(/[^0-9.-]/g, ''));
+        if (Number.isFinite(parsed)) spreadVal = Math.abs(parsed);
+    } else if (game.spreadHome !== null && game.spreadHome !== undefined) {
+        const parsed = Number.parseFloat(game.spreadHome);
+        if (Number.isFinite(parsed)) spreadVal = Math.abs(parsed);
+    }
+
+    if (spreadVal !== null && spreadVal < 7) {
+        return {
+            isTossUp: true,
+            label: "TOSS-UP",
+            icon: "scale",
+            spreadVal: spreadVal,
+            tooltip: `Toss-Up: Spread of less than a touchdown (${spreadVal === 0 ? 'PK' : `±${spreadVal}`})`
+        };
+    }
+
+    return { isTossUp: false };
+}
+
+/**
+ * Evaluates Unbeatens Clash:
+ * Both teams have 0 losses and week is greater than week 3.
+ */
+function getGameUnbeatenInfo(game, weekNum) {
+    if (!game) return { isUnbeatenClash: false };
+    const effectiveWeek = Number(weekNum) || 
+        (typeof actualCurrentWeek !== 'undefined' ? actualCurrentWeek : 1) || 
+        parseInt(document.getElementById('week-select')?.value) || 1;
+
+    // Must be greater than week 3
+    if (effectiveWeek <= 3) return { isUnbeatenClash: false };
+
+    const homeRecStr = (typeof getTeamCurrentRecord === 'function') ? getTeamCurrentRecord(game.home, currentSport) : '';
+    const awayRecStr = (typeof getTeamCurrentRecord === 'function') ? getTeamCurrentRecord(game.away, currentSport) : '';
+    if (!homeRecStr || !awayRecStr) return { isUnbeatenClash: false };
+
+    const parseRec = (str) => {
+        if (!str || typeof str !== 'string') return null;
+        const parts = str.split('-').map(x => parseInt(x.trim(), 10));
+        if (isNaN(parts[0]) || isNaN(parts[1])) return null;
+        return { wins: parts[0], losses: parts[1] };
+    };
+
+    const homeRec = parseRec(homeRecStr);
+    const awayRec = parseRec(awayRecStr);
+    if (!homeRec || !awayRec) return { isUnbeatenClash: false };
+
+    if (homeRec.losses === 0 && awayRec.losses === 0 && homeRec.wins >= 3 && awayRec.wins >= 3) {
+        return {
+            isUnbeatenClash: true,
+            label: "UNBEATENS CLASH",
+            icon: "sparkles",
+            homeRec: homeRecStr,
+            awayRec: awayRecStr,
+            tooltip: `Battle of Unbeatens: ${game.away} (${awayRecStr}) at ${game.home} (${homeRecStr})`
+        };
+    }
+
+    return { isUnbeatenClash: false };
+}
+
+/**
+ * Evaluates Shootout Watch:
+ * High scoring total (CFB Over/Under >= 63.5, NFL Over/Under >= 49.5).
+ */
+function getGameShootoutInfo(game) {
+    if (!game) return { isShootout: false };
+    let ou = null;
+    if (game.overUnder !== null && game.overUnder !== undefined && game.overUnder !== '') {
+        const parsed = typeof game.overUnder === 'number' ? game.overUnder : parseFloat(String(game.overUnder).replace(/[^0-9.-]/g, ''));
+        if (Number.isFinite(parsed)) ou = parsed;
+    }
+    if (ou === null) return { isShootout: false };
+
+    const threshold = (currentSport === 'CFB') ? 63.5 : 49.5;
+    if (ou >= threshold) {
+        return {
+            isShootout: true,
+            label: "SHOOTOUT WATCH",
+            icon: "flame",
+            overUnder: ou,
+            tooltip: `Shootout Watch: High projected scoring total (Over/Under ${ou})`
+        };
+    }
+    return { isShootout: false };
+}
+
+/**
+ * Evaluates Rock Fight Watch:
+ * Defensive slugfest with low scoring total (CFB Over/Under <= 41.5, NFL Over/Under <= 38.0).
+ */
+function getGameRockFightInfo(game) {
+    if (!game) return { isRockFight: false };
+    let ou = null;
+    if (game.overUnder !== null && game.overUnder !== undefined && game.overUnder !== '') {
+        const parsed = typeof game.overUnder === 'number' ? game.overUnder : parseFloat(String(game.overUnder).replace(/[^0-9.-]/g, ''));
+        if (Number.isFinite(parsed)) ou = parsed;
+    }
+    if (ou === null) return { isRockFight: false };
+
+    const threshold = (currentSport === 'CFB') ? 41.5 : 38.0;
+    if (ou <= threshold) {
+        return {
+            isRockFight: true,
+            label: "ROCK FIGHT WATCH",
+            icon: "shield-alert",
+            overUnder: ou,
+            tooltip: `Rock Fight Watch: Low scoring defensive slugfest projected (Over/Under ${ou})`
+        };
+    }
+    return { isRockFight: false };
+}
+
+/**
+ * Computes a prestige/hype score for a game to determine the Game of the Week.
+ */
+function calculateGotwScore(game, weekNum) {
+    if (!game) return -1;
+    let score = 0;
+    
+    // Ranked matchup boost
+    const homeRank = (typeof getGameTeamRank === 'function') ? getGameTeamRank(game, game.home) : null;
+    const awayRank = (typeof getGameTeamRank === 'function') ? getGameTeamRank(game, game.away) : null;
+    const hasHomeRank = homeRank !== null && homeRank >= 1 && homeRank <= 25;
+    const hasAwayRank = awayRank !== null && awayRank >= 1 && awayRank <= 25;
+
+    if (hasHomeRank && hasAwayRank) {
+        score += 1000 + (60 - (homeRank + awayRank)) * 12;
+        if (homeRank <= 10 && awayRank <= 10) score += 500;
+        if (homeRank <= 5 && awayRank <= 5) score += 400;
+    } else if (hasHomeRank || hasAwayRank) {
+        const rank = hasHomeRank ? homeRank : awayRank;
+        score += 350 + (30 - rank) * 10;
+    }
+
+    // Rivalry game boost
+    const rivalry = getGameRivalryInfo(game);
+    if (rivalry && rivalry.isRivalry) {
+        score += 300;
+        if (rivalry.hasSpecificName) score += 150;
+    }
+
+    // Unbeatens clash boost
+    const unbeaten = getGameUnbeatenInfo(game, weekNum);
+    if (unbeaten && unbeaten.isUnbeatenClash) {
+        score += 250;
+    }
+
+    // Spread close competitiveness
+    if (game.spread !== null && game.spread !== undefined && game.spread !== '') {
+        const spreadVal = Math.abs(parseFloat(String(game.spread).replace(/[^0-9.-]/g, '')));
+        if (Number.isFinite(spreadVal)) {
+            if (spreadVal <= 3.5) score += 150;
+            else if (spreadVal <= 7.0) score += 100;
+            else if (spreadVal <= 10.0) score += 50;
+            else if (spreadVal > 28.0) score -= 120;
+        }
+    }
+
+    // NFL win percentage / combined records
+    if (currentSport === 'NFL') {
+        const homeRecStr = (typeof getTeamCurrentRecord === 'function') ? getTeamCurrentRecord(game.home, 'NFL') : '';
+        const awayRecStr = (typeof getTeamCurrentRecord === 'function') ? getTeamCurrentRecord(game.away, 'NFL') : '';
+        const parseRec = (str) => {
+            const parts = (str || '').split('-').map(Number);
+            return (parts.length >= 2 && !isNaN(parts[0]) && !isNaN(parts[1])) ? { w: parts[0], l: parts[1] } : null;
+        };
+        const h = parseRec(homeRecStr);
+        const a = parseRec(awayRecStr);
+        if (h && a) {
+            const hTot = h.w + h.l;
+            const aTot = a.w + a.l;
+            const hPct = hTot > 0 ? h.w / hTot : 0.5;
+            const aPct = aTot > 0 ? a.w / aTot : 0.5;
+            score += (hPct + aPct) * 400;
+        }
+    }
+
+    // Primetime game bonus
+    if (game.dateObj instanceof Date && !isNaN(game.dateObj)) {
+        const hours = game.dateObj.getHours();
+        if (hours >= 19 || hours === 0) score += 40;
+        else if (hours >= 15 && hours <= 17) score += 20;
+    }
+
+    return score;
+}
+
+/**
+ * Finds the top marquee game of the week.
+ */
+function findGameOfTheWeek(games, weekNum) {
+    if (!Array.isArray(games) || games.length === 0) return null;
+    let topGame = null;
+    let maxScore = -Infinity;
+    games.forEach(game => {
+        const score = calculateGotwScore(game, weekNum);
+        if (score > maxScore) {
+            maxScore = score;
+            topGame = game;
+        }
+    });
+    return topGame;
+}
+
+/**
+ * Renders all applicable special game badges for a game:
+ * 1. GAME OF THE WEEK
+ * 2. RIVALRY / TROPHY
+ * 3. RANKED MATCHUP / TOP 10 MATCHUP
+ * 4. UNBEATENS CLASH
+ * 5. TOSS-UP
+ * 6. SHOOTOUT WATCH
+ * 7. ROCK FIGHT WATCH
+ */
+function renderSpecialGameBadges(game, options = {}) {
+    if (!game) return '';
+    const { size = 'xs', weekNum = 0, isGotw = false, maxBadges = 5 } = options;
+    const pad = size === 'xs' ? 'px-1.5 py-0.5 text-[9px]' : 'px-2 py-0.5 text-[10px]';
+
+    const badges = [];
+
+    // 1. GAME OF THE WEEK
+    if (isGotw || game.isGameOfTheWeek) {
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0 ring-1" 
+                style="background-color: #fef3c7 !important; color: #78350f !important; border: 1px solid #fcd34d !important; --tw-ring-color: #fbbf24 !important; color-scheme: light !important;"
+                title="Headline Game of the Week">
+                <i data-lucide="star" class="w-3 h-3" style="color: #d97706 !important; fill: #f59e0b !important;"></i>
+                <span>GAME OF THE WEEK</span>
+            </span>
+        `);
+    }
+
+    // 2. RIVALRY / TROPHY / POSTSEASON TAG
+    const rivalry = getGameRivalryInfo(game);
+    if (rivalry.isRivalry) {
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                style="background-color: #fff1f2 !important; color: #be123c !important; border: 1px solid #fca5a5 !important; color-scheme: light !important;"
+                title="${highlightEscape(rivalry.tooltip)}">
+                <i data-lucide="${rivalry.icon}" class="w-3 h-3" style="color: #e11d48 !important;"></i>
+                <span>${highlightEscape(rivalry.label)}</span>
+            </span>
+        `);
+    } else if (game.isPostseason || /\((Bowl|CFP)\)$/i.test(game.gameKey || '')) {
+        const isCfpTag = game.postseasonType === 'CFP' || /\(CFP\)$/i.test(game.gameKey || '');
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                style="background-color: #fef3c7 !important; color: #92400e !important; border: 1px solid #fcd34d !important; color-scheme: light !important;"
+                title="${isCfpTag ? 'College Football Playoff Postseason Matchup' : 'Postseason Bowl Matchup'}">
+                <i data-lucide="trophy" class="w-3 h-3" style="color: #d97706 !important;"></i>
+                <span>${isCfpTag ? 'CFP PLAYOFF' : 'BOWL GAME'}</span>
+            </span>
+        `);
+    }
+
+    // 3. RANKED MATCHUP (Tier 2: TOP 10 MATCHUP)
+    const ranked = getGameRankedInfo(game);
+    if (ranked.isRankedMatchup) {
+        if (ranked.isTop10) {
+            badges.push(`
+                <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                    style="background-color: #fffbeb !important; color: #92400e !important; border: 1px solid #fcd34d !important; color-scheme: light !important;"
+                    title="${highlightEscape(ranked.tooltip)}">
+                    <i data-lucide="crown" class="w-3 h-3" style="color: #d97706 !important;"></i>
+                    <span>TOP 10 MATCHUP</span>
+                </span>
+            `);
+        } else {
+            badges.push(`
+                <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                    style="background-color: #faf5ff !important; color: #6b21a8 !important; border: 1px solid #d8b4fe !important; color-scheme: light !important;"
+                    title="${highlightEscape(ranked.tooltip)}">
+                    <i data-lucide="shield" class="w-3 h-3" style="color: #7c3aed !important;"></i>
+                    <span>RANKED MATCHUP</span>
+                </span>
+            `);
+        }
+    }
+
+    // 4. UNBEATENS CLASH
+    const unbeaten = getGameUnbeatenInfo(game, weekNum);
+    if (unbeaten.isUnbeatenClash) {
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                style="background-color: #ecfdf5 !important; color: #047857 !important; border: 1px solid #6ee7b7 !important; color-scheme: light !important;"
+                title="${highlightEscape(unbeaten.tooltip)}">
+                <i data-lucide="sparkles" class="w-3 h-3" style="color: #059669 !important;"></i>
+                <span>UNBEATENS CLASH</span>
+            </span>
+        `);
+    }
+
+    // 5. TOSS-UP
+    const tossUp = getGameTossUpInfo(game);
+    if (tossUp.isTossUp) {
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                style="background-color: #ecfeff !important; color: #155e75 !important; border: 1px solid #67e8f9 !important; color-scheme: light !important;"
+                title="${highlightEscape(tossUp.tooltip)}">
+                <i data-lucide="scale" class="w-3 h-3" style="color: #0891b2 !important;"></i>
+                <span>TOSS-UP</span>
+            </span>
+        `);
+    }
+
+    // 6. SHOOTOUT WATCH
+    const shootout = getGameShootoutInfo(game);
+    if (shootout.isShootout) {
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                style="background-color: #fff7ed !important; color: #c2410c !important; border: 1px solid #fdba74 !important; color-scheme: light !important;"
+                title="${highlightEscape(shootout.tooltip)}">
+                <i data-lucide="flame" class="w-3 h-3" style="color: #ea580c !important;"></i>
+                <span>SHOOTOUT WATCH</span>
+            </span>
+        `);
+    }
+
+    // 7. ROCK FIGHT WATCH
+    const rockFight = getGameRockFightInfo(game);
+    if (rockFight.isRockFight) {
+        badges.push(`
+            <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0" 
+                style="background-color: #f1f5f9 !important; color: #334155 !important; border: 1px solid #cbd5e1 !important; color-scheme: light !important;"
+                title="${highlightEscape(rockFight.tooltip)}">
+                <i data-lucide="shield-alert" class="w-3 h-3" style="color: #475569 !important;"></i>
+                <span>ROCK FIGHT WATCH</span>
+            </span>
+        `);
+    }
+
+    // 8. SICKOS CHAOS WATCH
+    if (typeof getSickosScoreForGame === 'function' && currentSport === 'CFB') {
+        const sickos = getSickosScoreForGame(game);
+        if (sickos && Number(sickos.chaos_score) >= 72) {
+            badges.push(`
+                <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0"
+                    style="background-color: #fef2f2 !important; color: #b91c1c !important; border: 1px solid #fecaca !important; color-scheme: light !important;"
+                    title="Sickos Chaos Score: ${sickos.chaos_score}/100">
+                    <i data-lucide="alert-triangle" class="w-3 h-3" style="color: #dc2626 !important;"></i>
+                    <span>SICKOS ${sickos.chaos_score}</span>
+                </span>
+            `);
+        }
+    }
+
+    // 9. LINEAR TITLE BELT / WOODEN SPOON ON THE LINE
+    if (typeof getActiveBeltHoldersForGame === 'function' && currentSport === 'CFB') {
+        getActiveBeltHoldersForGame(game).forEach(belt => {
+            const label = belt.isSpoon ? 'WOODEN SPOON' : (belt.id === 'linear_1869' ? '1869 TITLE BELT' : 'TURNOVER BELT');
+            badges.push(`
+                <span class="special-game-badge inline-flex items-center gap-1 ${pad} rounded font-black uppercase tracking-wider shadow-xs shrink-0"
+                    style="background-color: #faf5ff !important; color: #6b21a8 !important; border: 1px solid #d8b4fe !important; color-scheme: light !important;"
+                    title="${highlightEscape(belt.holder)} defends ${highlightEscape(belt.name)}">
+                    <i data-lucide="award" class="w-3 h-3" style="color: #7c3aed !important;"></i>
+                    <span>${label}</span>
+                </span>
+            `);
+        });
+    }
+
+    if (!badges.length) return '';
+    return badges.slice(0, maxBadges).join('');
+}
+
+
 

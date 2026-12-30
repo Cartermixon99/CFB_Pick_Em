@@ -1,0 +1,29 @@
+name: Weekly CFB Belt & Sickos Slate Sync
+
+on:
+  schedule:
+    - cron: '0 13 * * 0' # Every Sunday 8am EST / 9am EDT
+  workflow_dispatch:
+
+jobs:
+  sync_weekly_feeds:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+      - name: Update Title Belts & Sickos Slate
+        env:
+          CFBD_API_KEY: ${{ secrets.CFBD_API_KEY }}
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python3 scripts/update_weekly_feeds.py
+      - name: Commit updated data snapshots
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/trophies.json data/sickos_slate.json
+          git diff --staged --quiet || git commit -m "chore: weekly CFB trophies & sickos slate sync"
+          git push

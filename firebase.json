@@ -1,6 +1,17 @@
 {
   "hosting": {
     "public": ".",
+    "headers": [
+      {
+        "source": "**/*.@(js|css)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "max-age=0, no-cache, no-store, must-revalidate"
+          }
+        ]
+      }
+    ],
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -12,6 +23,8 @@
       "README.md",
       "GEMINI.md",
       "backups/**",
+      "scripts/**",
+      "*.py",
       "*.bak",
       "*.failed",
       "*.pre_*"

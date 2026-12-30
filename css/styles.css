@@ -1,4 +1,5 @@
 :root {
+    color-scheme: light !important;
     --win-color: #4DFFBC;
     --win-text: #059669;
     --loss-color: #FF4D4D;
@@ -6,6 +7,12 @@
     --brand-blue: #2563EB;
     --brand-purple: #7C3AED;
     --brand-purple-hover: #6D28D9;
+}
+html, body {
+    color-scheme: light !important;
+}
+.special-game-badge, [data-badge] {
+    color-scheme: light !important;
 }
 * { -webkit-tap-highlight-color: transparent; }
 body { 
@@ -32,6 +39,28 @@ body {
 }
 .stripe-push {
     border-left: 8px solid #94A3B8 !important;
+}
+/* Sportsbook & Pick Selection Glow Outlines */
+.pick-glow-purple {
+    position: relative;
+    z-index: 10;
+    outline: 2.5px solid #7C3AED !important;
+    outline-offset: 1.5px !important;
+    box-shadow: 0 0 14px 2px rgba(124, 58, 237, 0.45), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+}
+.pick-glow-green {
+    position: relative;
+    z-index: 10;
+    outline: 2.5px solid #10B981 !important;
+    outline-offset: 1.5px !important;
+    box-shadow: 0 0 16px 3px rgba(77, 255, 188, 0.6), 0 0 6px 1px rgba(16, 185, 129, 0.45), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
+}
+.pick-glow-red {
+    position: relative;
+    z-index: 10;
+    outline: 2.5px solid #EF4444 !important;
+    outline-offset: 1.5px !important;
+    box-shadow: 0 0 16px 3px rgba(255, 77, 77, 0.6), 0 0 6px 1px rgba(239, 68, 68, 0.45), 0 2px 6px rgba(0, 0, 0, 0.08) !important;
 }
 /* Global focus-visible ring for keyboard accessibility */
 button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
@@ -68,4 +97,57 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
     .filter-row, .macro-row { flex-direction: column; gap: 0.75rem; }
     .filter-row > div, .macro-row > button { width: 100%; }
     .top25-submissions span.inline-flex { font-size: 0.5rem; padding: 0.125rem 0.25rem; }
+}
+
+/* CSS 3D Card Flip for CFP Blind Resume Mode */
+.flip-card {
+    perspective: 1200px;
+}
+.flip-card-inner {
+    display: grid;
+    grid-template-columns: 1fr;
+    transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+    transform-style: preserve-3d;
+}
+.flip-card.flipped .flip-card-inner {
+    transform: rotateY(180deg);
+}
+.flip-face {
+    grid-area: 1 / 1;
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+}
+.flip-back {
+    transform: rotateY(180deg);
+}
+
+/* 12-Team CFP Playoff Bracket Connectors */
+.cfp-bracket-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #475569 #0f172a;
+}
+.cfp-bracket-grid {
+    display: grid;
+    grid-template-columns: minmax(215px, 1fr) 28px minmax(215px, 1fr) 28px minmax(215px, 1fr) 28px minmax(225px, 1fr);
+    align-items: stretch;
+}
+.cfp-fork-top {
+    border-top: 2px solid #334155;
+    border-right: 2px solid #334155;
+    border-top-right-radius: 8px;
+}
+.cfp-fork-bottom {
+    border-bottom: 2px solid #334155;
+    border-right: 2px solid #334155;
+    border-bottom-right-radius: 8px;
+}
+.cfp-fork-top.cfp-active-line,
+.cfp-fork-bottom.cfp-active-line {
+    border-color: #8b5cf6;
+}
+.cfp-stem-right {
+    border-top: 2px solid #334155;
+}
+.cfp-stem-right.cfp-active-line {
+    border-color: #8b5cf6;
 }

@@ -66,6 +66,14 @@ migrate_passwords.*
 
 # dotenv environment variables file
 .env
+.env.*
+
+# Python pipeline caches & venv
+scripts/.cache/
+scripts/.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
 
 # dataconnect generated files
 .dataconnect

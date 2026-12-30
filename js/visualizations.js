@@ -17,7 +17,10 @@
                     const isCorrect = effectivePick === activeResults[gameKey];
                     if (isCorrect) correct++;
 
-                    const [teamA, teamB] = gameKey.includes(" at ") ? gameKey.split(" at ") : gameKey.replace(" (Neutral)", "").split(" vs ");
+                    const isCfp = gameKey.endsWith(" (CFP)");
+                    const isBowl = gameKey.endsWith(" (Bowl)");
+                    const cleanKey = gameKey.replace(/\s*\((Bowl|CFP)\)$/i, "");
+                    const [teamA, teamB] = cleanKey.includes(" at ") ? cleanKey.split(" at ") : cleanKey.replace(" (Neutral)", "").split(" vs ");
                     [teamA, teamB].forEach(t => {
                         if (!teamStats[t]) teamStats[t] = { correct: 0, total: 0 };
                         teamStats[t].total++;
@@ -29,9 +32,13 @@
                     if (confA) { if (!confStats[confA]) confStats[confA] = { correct: 0, total: 0 }; confStats[confA].total++; if (isCorrect) confStats[confA].correct++; }
                     if (confB && confB !== confA) { if (!confStats[confB]) confStats[confB] = { correct: 0, total: 0 }; confStats[confB].total++; if (isCorrect) confStats[confB].correct++; }
 
-                    const displayKey = gameKey.includes(" at ") 
-                        ? gameKey.replace(' at ', ' <span class="text-xs text-slate-400 font-normal">AT</span> ') 
-                        : gameKey.replace(' vs ', ' <span class="text-xs text-slate-400 font-normal">AT</span> ');
+                    const baseDisplayKey = cleanKey.includes(" at ") 
+                        ? cleanKey.replace(' at ', ' <span class="text-xs text-slate-400 font-normal">AT</span> ') 
+                        : cleanKey.replace(' vs ', ' <span class="text-xs text-slate-400 font-normal">AT</span> ');
+                    const postBadge = isCfp
+                        ? ' <span class="ml-1.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-black uppercase">CFP</span>'
+                        : (isBowl ? ' <span class="ml-1.5 px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 text-[10px] font-black uppercase">Bowl</span>' : '');
+                    const displayKey = `${baseDisplayKey}${postBadge}`;
 
                     const resultDiv = document.createElement('div');
                     const borderStripe = isCorrect ? 'stripe-win border-l-8 border-l-[#4DFFBC]' : 'stripe-loss border-l-8 border-l-[#FF4D4D]';

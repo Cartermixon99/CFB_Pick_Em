@@ -1,0 +1,22 @@
+name: Saturday Sickos Live Chaos Poller
+
+on:
+  schedule:
+    - cron: '*/10 16-23 * * 6'
+    - cron: '*/10 0-5 * * 0'
+  workflow_dispatch:
+
+jobs:
+  poll_live_chaos:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Python dependencies
+        run: pip install -r scripts/requirements.txt
+      - name: Poll ESPN Scoreboard for Chaos Triggers
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: python3 scripts/poll_sickos_live.py

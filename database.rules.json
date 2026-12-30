@@ -27,6 +27,22 @@
         ".read": true,
         ".write": "!data.exists() || (data.child('password').val().length != 64 && newData.child('password').val().length == 64)"
       }
+    },
+    "live_feeds": {
+      ".read": true,
+      ".write": false
+    },
+    "bucket_list": {
+      "$user": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "blind_resume": {
+      "$user": {
+        ".read": true,
+        ".write": true
+      }
     }
   }
 }

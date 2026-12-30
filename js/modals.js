@@ -43,7 +43,7 @@
             "Miami": "2390", "Miami (FL)": "2390", "Miami (OH)": "193", "Michigan": "130",
             "Michigan State": "127", "Middle Tennessee": "2393", "Minnesota": "135", "Mississippi State": "344",
             "Missouri": "142", "NC State": "152", "Navy": "2426", "Nebraska": "158", "Nevada": "2440",
-            "New Mexico": "167", "New Mexico State": "166", "North Carolina": "153", "North Texas": "249",
+            "New Mexico": "167", "New Mexico State": "166", "North Carolina": "153", "North Dakota State": "2449", "North Texas": "249",
             "Northern Illinois": "2459", "Northwestern": "77", "Notre Dame": "87", "Ohio": "195",
             "Ohio State": "194", "Oklahoma": "201", "Oklahoma State": "197", "Old Dominion": "295",
             "Ole Miss": "145", "Oregon": "2483", "Penn State": "213", "Pitt": "221", "Pittsburgh": "221",
@@ -715,7 +715,7 @@
                     teamA = parts[0].trim();
                     teamB = parts[1].trim();
                 } else {
-                    const cleaned = gameKey.replace(" (Neutral)", "");
+                    const cleaned = gameKey.replace(/\s*\((Neutral|Bowl|CFP)\)/gi, "");
                     const parts = cleaned.split(" vs ");
                     teamA = parts[0].trim();
                     teamB = parts[1].trim();
@@ -1183,7 +1183,7 @@
                         teamAway = parts[0].trim();
                         teamHome = parts[1].trim();
                     } else {
-                        const cleaned = gameKey.replace(" (Neutral)", "");
+                        const cleaned = gameKey.replace(/\s*\((Neutral|Bowl|CFP)\)/gi, "");
                         const parts = cleaned.split(" vs ");
                         teamAway = parts[0].trim();
                         teamHome = parts[1].trim();
@@ -1435,6 +1435,17 @@
 
                         ${linescoreTableHTML}
 
+                        <div id="summary-prob-section" class="hidden bg-slate-950/60 border border-slate-800 rounded-md p-3.5 space-y-2">
+                            <div class="flex flex-wrap items-center justify-between gap-2">
+                                <span class="text-[11px] font-black uppercase tracking-[0.15em] text-slate-300">Win % vs. Spread Cover %</span>
+                                <div class="flex items-center gap-1 bg-slate-900 p-0.5 rounded border border-slate-800">
+                                    <button id="modal-prob-btn-win" type="button" onclick="toggleModalSummaryProb('win')" class="px-2.5 py-1 rounded text-[10px] font-bold bg-purple-600 text-white cursor-pointer">Win %</button>
+                                    <button id="modal-prob-btn-cover" type="button" onclick="toggleModalSummaryProb('cover')" class="px-2.5 py-1 rounded text-[10px] font-bold text-slate-400 hover:text-white cursor-pointer">Cover %</button>
+                                </div>
+                            </div>
+                            <div class="h-44 relative"><canvas id="summary-prob-chart"></canvas></div>
+                        </div>
+
                         <div>
                             <div class="flex items-center justify-between border-b border-slate-800/80 pb-2 mb-2 bg-slate-950/40 px-3 py-1.5 rounded-md">
                                 <span class="text-[11px] font-black uppercase tracking-[0.15em] text-slate-300">
@@ -1452,6 +1463,9 @@
 
                 loader.classList.add('hidden');
                 content.classList.remove('hidden');
+                if (typeof initModalSummaryProbChart === 'function') {
+                    initModalSummaryProbChart(data, game, teamHome);
+                }
                 renderIcons();
             } catch (err) {
                 console.error("Error loading game summary:", err);
@@ -2032,6 +2046,9 @@
             } finally {
                 loader.classList.add('hidden');
                 content.classList.remove('hidden');
+                if (typeof initModalSummaryProbChart === 'function') {
+                    initModalSummaryProbChart(data, game, teamHome);
+                }
                 renderIcons();
             }
         }
@@ -2139,7 +2156,7 @@
             const totalWeeks = currentSport === 'CFB' ? 15 : 18;
             let weekOptionsHTML = '';
             for (let w = 1; w <= totalWeeks; w++) {
-                weekOptionsHTML += `<option value="${w}" ${w === weekNum ? 'selected' : ''}>Week ${w}</option>`;
+                weekOptionsHTML += `<option value="${w}" ${w === weekNum ? 'selected' : ''}>${getWeekLabel(w)}</option>`;
             }
 
             // 5. Weekly Matchup Breakdown
@@ -2148,8 +2165,8 @@
             const agreedGames = [];
 
             weekGames.forEach(game => {
-                const myPick = (me.weeklyPicks && me.weeklyPicks[game.gameKey]) || myActiveWeeklyPicks[game.gameKey] || myPicks[game.gameKey];
-                const oppPick = (opp.weeklyPicks && opp.weeklyPicks[game.gameKey]) || oppPicks[game.gameKey];
+                const myPick = getEffectiveGamePick(game, me.weeklyPicks || myActiveWeeklyPicks, myPicks);
+                const oppPick = getEffectiveGamePick(game, opp.weeklyPicks, oppPicks);
 
                 const item = { game, myPick, oppPick };
                 if (myPick && oppPick) {
@@ -2164,7 +2181,7 @@
                 swingGamesHTML = `
                     <div class="p-5 rounded-lg bg-slate-900 border border-slate-800 text-center text-slate-400">
                         <i data-lucide="check-circle-2" class="w-6 h-6 text-emerald-400 mx-auto mb-2"></i>
-                        <p class="font-bold text-sm text-slate-200">No Swing Games in Week ${weekNum}</p>
+                        <p class="font-bold text-sm text-slate-200">No Swing Games in ${getWeekLabel(weekNum)}</p>
                         <p class="text-xs text-slate-400 mt-1">You and ${highlightEscape(opponentUsername)} agree on all submitted matchups this week.</p>
                     </div>
                 `;

@@ -31,6 +31,8 @@
         let cfbGamesByWeek = {};
         let cfbGameMeta = {};
         let cfbPlayoffPicks = {};
+        let cfbBracketPicks = {};
+        let cfbPlayoffLiveEvents = {};
         let cfbBonusBets = {};
 
         // NFL Data
@@ -184,7 +186,8 @@
             "Toledo": { primary: "#15397F", secondary: "#FFCC00" }, "Western Michigan": { primary: "#6C4023", secondary: "#FFCB05" },
             "UMass": { primary: "#881C1C", secondary: "#FFFFFF" }, "UConn": { primary: "#000E2F", secondary: "#FFFFFF" }, "Connecticut": { primary: "#000E2F", secondary: "#FFFFFF" },
             "Oregon State": { primary: "#DC4405", secondary: "#000000" }, "Washington State": { primary: "#981E32", secondary: "#FFFFFF" },
-            "Louisiana Tech": { primary: "#002F8B", secondary: "#FFFFFF" }
+            "Louisiana Tech": { primary: "#002F8B", secondary: "#FFFFFF" },
+            "North Dakota State": { primary: "#01402A", secondary: "#FFC82E" }
         };
 
         const cfbColors = new Proxy(rawCfbColors, {
@@ -256,7 +259,7 @@
         const p4CfbSchools = new Set(Object.values(cfbTeams).flat());
         const fbsSchools = Array.from(new Set([
             ...Object.values(cfbTeams).flat(),
-            "Air Force", "Akron", "Appalachian State", "App State", "Army", "Arkansas State", "Ball State", "Boise State", "Bowling Green", "Buffalo", "Central Michigan", "Charlotte", "Coastal Carolina", "Colorado State", "Delaware", "East Carolina", "Eastern Michigan", "FIU", "Florida Atlantic", "Fresno State", "Georgia Southern", "Georgia State", "Hawaii", "Jacksonville State", "James Madison", "Kennesaw State", "Kent State", "Liberty", "Louisiana", "Louisiana-Monroe", "Louisiana Tech", "Marshall", "Memphis", "Miami (OH)", "Middle Tennessee", "Navy", "Nevada", "New Mexico", "New Mexico State", "North Texas", "Northern Illinois", "Ohio", "Old Dominion", "Oregon State", "Rice", "Sam Houston", "San Diego State", "San Jose State", "South Alabama", "South Florida", "Southern Miss", "Temple", "Texas State", "Toledo", "Troy", "Tulane", "Tulsa", "UAB", "UConn", "UMass", "UNLV", "UTEP", "UTSA", "Utah State", "Washington State", "Western Kentucky", "Western Michigan", "Wyoming"
+            "Air Force", "Akron", "Appalachian State", "App State", "Army", "Arkansas State", "Ball State", "Boise State", "Bowling Green", "Buffalo", "Central Michigan", "Charlotte", "Coastal Carolina", "Colorado State", "Delaware", "East Carolina", "Eastern Michigan", "FIU", "Florida Atlantic", "Fresno State", "Georgia Southern", "Georgia State", "Hawaii", "Jacksonville State", "James Madison", "Kennesaw State", "Kent State", "Liberty", "Louisiana", "Louisiana-Monroe", "Louisiana Tech", "Marshall", "Memphis", "Miami (OH)", "Middle Tennessee", "Navy", "Nevada", "New Mexico", "New Mexico State", "North Dakota State", "North Texas", "Northern Illinois", "Ohio", "Old Dominion", "Oregon State", "Rice", "Sam Houston", "San Diego State", "San Jose State", "South Alabama", "South Florida", "Southern Miss", "Temple", "Texas State", "Toledo", "Troy", "Tulane", "Tulsa", "UAB", "UConn", "UMass", "UNLV", "UTEP", "UTSA", "Utah State", "Washington State", "Western Kentucky", "Western Michigan", "Wyoming"
         ])).sort((a, b) => a.localeCompare(b));
         const cfbWinTotals = {
             "Alabama": 8.5, "Arkansas": 3.5, "Auburn": 6.5, "Florida": 7.5, "Georgia": 9.5, "Kentucky": 4.5, "LSU": 8.5, "Ole Miss": 7.5, "Mississippi State": 4.5, "Missouri": 6.5, "Oklahoma": 8.5, "South Carolina": 6.5, "Tennessee": 7.5, "Texas": 9.5, "Texas A&M": 8.5, "Vanderbilt": 5.5,

@@ -6,8 +6,11 @@
             nflGameScores = {};
             try {
                 fetchRankingsData().catch(() => {});
-                const cfbWks = Array.from({length: 15}, (_, i) => i + 1);
-                const cfbPromises = cfbWks.map(week => fetch(`https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&seasontype=2&week=${week}`).then(res => res.json()).catch(e => null));
+                const cfbWks = Array.from({length: 14}, (_, i) => i + 1);
+                const cfbPromises = [
+                    ...cfbWks.map(week => fetch(`https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&seasontype=2&week=${week}`).then(res => res.json()).catch(e => null)),
+                    fetch(`https://site.api.espn.com/apis/site/v2/sports/football/college-football/scoreboard?groups=80&seasontype=3&week=1&limit=200`).then(res => res.json()).catch(e => null)
+                ];
                 
                 const nflWks = Array.from({length: 18}, (_, i) => i + 1);
                 const nflPromises = nflWks.map(week => fetch(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?seasontype=2&week=${week}`).then(res => res.json()).catch(e => null));
@@ -17,6 +20,8 @@
                 cfbRes.forEach((data, index) => {
                     if (!data || !data.events) return;
                     const weekNum = index + 1;
+                    const isBowlWeek = weekNum === CFB_BOWLS_WEEK;
+                    if (!cfbGamesByWeek[weekNum]) cfbGamesByWeek[weekNum] = [];
                     data.events.forEach(event => {
                         try {
                             const match = event.competitions[0];
@@ -29,6 +34,49 @@
                             
                             let name0 = teamNameMapper[comp0.team.location] || comp0.team.location;
                             let name1 = teamNameMapper[comp1.team.location] || comp1.team.location;
+                            const rawNotesPre = match.notes || event.notes || comp0.notes || comp1.notes || [];
+                            const preHeadline = Array.isArray(rawNotesPre) ? (rawNotesPre[0]?.headline || rawNotesPre[0]?.text || '') : (typeof rawNotesPre === 'string' ? rawNotesPre : '');
+                            if (isBowlWeek && /college football playoff/i.test(preHeadline)) {
+                                const homeComp = isHome0 ? comp0 : comp1;
+                                const awayComp = isHome0 ? comp1 : comp0;
+                                const homeNm = isHome0 ? name0 : name1;
+                                const awayNm = isHome0 ? name1 : name0;
+                                const cfpDate = new Date(event.date);
+                                const parseSeed = comp => {
+                                    const val = parseInt(comp?.curatedRank?.current ?? comp?.rank ?? 0, 10);
+                                    return Number.isInteger(val) && val >= 1 && val <= 12 ? val : null;
+                                };
+                                if (homeComp?.team?.logo && homeNm && homeNm !== 'TBD') teamLogos[homeNm] = homeComp.team.logo;
+                                if (awayComp?.team?.logo && awayNm && awayNm !== 'TBD') teamLogos[awayNm] = awayComp.team.logo;
+                                let cfpWinner = null;
+                                if (match.status?.type?.completed) {
+                                    cfpWinner = comp0.winner ? name0 : (comp1.winner ? name1 : null);
+                                    if (!cfpWinner && comp0.score !== undefined && comp1.score !== undefined) {
+                                        const s0 = Number(comp0.score);
+                                        const s1 = Number(comp1.score);
+                                        if (!isNaN(s0) && !isNaN(s1) && s0 !== s1) cfpWinner = s0 > s1 ? name0 : name1;
+                                    }
+                                }
+                                cfbPlayoffLiveEvents[String(event.id)] = {
+                                    gameId: String(event.id),
+                                    home: homeNm,
+                                    away: awayNm,
+                                    homeSeed: parseSeed(homeComp),
+                                    awaySeed: parseSeed(awayComp),
+                                    homeScore: homeComp?.score,
+                                    awayScore: awayComp?.score,
+                                    dateObj: isNaN(cfpDate.getTime()) ? null : cfpDate,
+                                    dateStr: isNaN(cfpDate.getTime()) ? '' : cfpDate.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'America/New_York' }),
+                                    statusState: match.status?.type?.state || 'pre',
+                                    isCompleted: match.status?.type?.completed || false,
+                                    statusDetail: match.status?.type?.shortDetail || match.status?.type?.detail || '',
+                                    clock: match.status?.displayClock || event.status?.displayClock || '',
+                                    period: match.status?.period || event.status?.period || 0,
+                                    winner: cfpWinner,
+                                    headline: preHeadline
+                                };
+                            }
+                            if (!name0 || !name1 || name0 === 'TBD' || name1 === 'TBD' || Number(comp0.team?.id) <= 0 || Number(comp1.team?.id) <= 0) return;
 
                             const extractCompRecord = comp => {
                                 if (!comp) return null;
@@ -72,10 +120,10 @@
                             if (comp0.team.id) { teamIds[name0] = comp0.team.id; if (comp0.team.location) teamIds[comp0.team.location] = comp0.team.id; if (comp0.team.displayName) teamIds[comp0.team.displayName] = comp0.team.id; }
                             if (comp1.team.id) { teamIds[name1] = comp1.team.id; if (comp1.team.location) teamIds[comp1.team.location] = comp1.team.id; if (comp1.team.displayName) teamIds[comp1.team.displayName] = comp1.team.id; }
 
-                            // Dynamic Color Capture (FBS only)
+                            // Dynamic Color Capture (FBS and bowl participants)
                             [{ comp: comp0, name: name0 }, { comp: comp1, name: name1 }].forEach(({ comp, name }) => {
                                 if (comp && comp.team && comp.team.color) {
-                                    if (!fbsSchools.includes(name) && !fbsSchools.includes(comp.team.location)) return;
+                                    if (!isBowlWeek && !fbsSchools.includes(name) && !fbsSchools.includes(comp.team.location)) return;
                                     registerTeamColor(name, comp.team.color, comp.team.alternateColor);
                                     if (comp.team.location && comp.team.location !== name) registerTeamColor(comp.team.location, comp.team.color, comp.team.alternateColor);
                                     if (comp.team.displayName && comp.team.displayName !== name) registerTeamColor(comp.team.displayName, comp.team.color, comp.team.alternateColor);
@@ -94,10 +142,15 @@
                             const homeTeam = isHome0 ? name0 : name1;
                             const awayTeam = isHome0 ? name1 : name0;
                             
-                            // Reverted to old alphabetical format for CFB
-                            const gameKey = [name0, name1].sort().join(" vs ");
-                            
-                            if (fbsSchools.includes(name0) || fbsSchools.includes(name1)) {
+                            const rawNotes = match.notes || event.notes || comp0.notes || comp1.notes || [];
+                            const noteHeadline = Array.isArray(rawNotes) ? (rawNotes[0]?.headline || rawNotes[0]?.text || '') : (typeof rawNotes === 'string' ? rawNotes : '');
+                            const isCfpGame = isBowlWeek && /college football playoff/i.test(noteHeadline);
+                            const postseasonTag = isBowlWeek ? (isCfpGame ? ' (CFP)' : ' (Bowl)') : '';
+
+                            // Reverted to old alphabetical format for CFB; tag Bowl/CFP postseason games separately so rematches never overlap
+                            const gameKey = [name0, name1].sort().join(" vs ") + postseasonTag;
+
+                            if (isBowlWeek || fbsSchools.includes(name0) || fbsSchools.includes(name1)) {
                                 const existingCfbGame = cfbGamesByWeek[weekNum].find(g => g.gameKey === gameKey);
                                 if (!existingCfbGame) {
                                     cfbGamesByWeek[weekNum].push({
@@ -106,7 +159,10 @@
                                         awayId: isHome0 ? comp1.team.id : comp0.team.id,
                                         gameKey: gameKey, home: homeTeam, away: awayTeam, dateObj: gameDate, dateStr: timeDisplay,
                                         homeRank: homeRank, awayRank: awayRank,
-                                        isNeutral: match.neutralSite, winner: match.status.type.completed ? (comp0.winner ? name0 : comp1.winner ? name1 : null) : null,
+                                        isNeutral: match.neutralSite,
+                                        isPostseason: isBowlWeek,
+                                        postseasonType: isBowlWeek ? (isCfpGame ? 'CFP' : 'Bowl') : null,
+                                        winner: match.status.type.completed ? (comp0.winner ? name0 : comp1.winner ? name1 : null) : null,
                                         homeScore: isHome0 ? comp0.score : comp1.score,
                                         awayScore: isHome0 ? comp1.score : comp0.score,
                                         homeLinescores: isHome0 ? (comp0.linescores || []) : (comp1.linescores || []),
@@ -115,7 +171,9 @@
                                         isCompleted: match.status?.type?.completed || false,
                                         clock: match.status?.displayClock || event.status?.displayClock || '',
                                         period: match.status?.period || event.status?.period || 0,
-                                        statusDetail: match.status?.type?.shortDetail || match.status?.type?.detail || event.status?.type?.shortDetail || ''
+                                        statusDetail: match.status?.type?.shortDetail || match.status?.type?.detail || event.status?.type?.shortDetail || '',
+                                        headline: noteHeadline,
+                                        notes: rawNotes
                                     });
                                 } else {
                                     if (homeRank !== null) existingCfbGame.homeRank = homeRank;
@@ -130,19 +188,22 @@
                                     existingCfbGame.clock = match.status?.displayClock || event.status?.displayClock || '';
                                     existingCfbGame.period = match.status?.period || event.status?.period || 0;
                                     existingCfbGame.statusDetail = match.status?.type?.shortDetail || match.status?.type?.detail || event.status?.type?.shortDetail || '';
+                                    if (noteHeadline && !existingCfbGame.headline) existingCfbGame.headline = noteHeadline;
                                 }
                             }
-                            if (conf0 && conf0 === conf1 && name0 !== 'Notre Dame' && name1 !== 'Notre Dame') {
-                                cfbGameMeta[gameKey] = { conference: conf0, isConferenceGame: true };
-                            }
+                            if (!isBowlWeek) {
+                                if (conf0 && conf0 === conf1 && name0 !== 'Notre Dame' && name1 !== 'Notre Dame') {
+                                    cfbGameMeta[gameKey] = { conference: conf0, isConferenceGame: true };
+                                }
 
-                            if (conf0) {
-                                const prefix = match.neutralSite ? "VS. (Neutral)" : (isHome0 ? "vs" : "at");
-                                cfbScheduleData[conf0][name0].push(`${dateDisplay} | ${prefix} ${name1}`);
-                            }
-                            if (conf1) {
-                                const prefix = match.neutralSite ? "VS. (Neutral)" : (!isHome0 ? "vs" : "at");
-                                cfbScheduleData[conf1][name1].push(`${dateDisplay} | ${prefix} ${name0}`);
+                                if (conf0) {
+                                    const prefix = match.neutralSite ? "VS. (Neutral)" : (isHome0 ? "vs" : "at");
+                                    cfbScheduleData[conf0][name0].push(`${dateDisplay} | ${prefix} ${name1}`);
+                                }
+                                if (conf1) {
+                                    const prefix = match.neutralSite ? "VS. (Neutral)" : (!isHome0 ? "vs" : "at");
+                                    cfbScheduleData[conf1][name1].push(`${dateDisplay} | ${prefix} ${name0}`);
+                                }
                             }
                             let cfbWinner = null;
                             if (match.status.type.completed) {
@@ -160,6 +221,8 @@
                                 gameId: event.id,
                                 home: homeTeam,
                                 away: awayTeam,
+                                isPostseason: isBowlWeek,
+                                postseasonType: isBowlWeek ? (isCfpGame ? 'CFP' : 'Bowl') : null,
                                 homeScore: isHome0 ? comp0.score : comp1.score,
                                 awayScore: isHome0 ? comp1.score : comp0.score,
                                 winner: cfbWinner,
@@ -219,6 +282,9 @@
                             // Keeping the directional format for NFL
                             const gameKey = match.neutralSite ? [name0, name1].sort().join(" vs ") + " (Neutral)" : `${awayTeam} at ${homeTeam}`;
 
+                            const rawNflNotes = match.notes || event.notes || comp0.notes || comp1.notes || [];
+                            const noteNflHeadline = Array.isArray(rawNflNotes) ? (rawNflNotes[0]?.headline || rawNflNotes[0]?.text || '') : (typeof rawNflNotes === 'string' ? rawNflNotes : '');
+
                             if (conf0 || conf1) {
                                 const existingNflGame = nflGamesByWeek[weekNum].find(g => g.gameKey === gameKey);
                                 if (!existingNflGame) {
@@ -236,7 +302,9 @@
                                         isCompleted: match.status?.type?.completed || false,
                                         clock: match.status?.displayClock || event.status?.displayClock || '',
                                         period: match.status?.period || event.status?.period || 0,
-                                        statusDetail: match.status?.type?.shortDetail || match.status?.type?.detail || event.status?.type?.shortDetail || ''
+                                        statusDetail: match.status?.type?.shortDetail || match.status?.type?.detail || event.status?.type?.shortDetail || '',
+                                        headline: noteNflHeadline,
+                                        notes: rawNflNotes
                                     });
                                 } else {
                                     existingNflGame.winner = match.status.type.completed ? (comp0.winner ? name0 : comp1.winner ? name1 : null) : null;
@@ -249,6 +317,7 @@
                                     existingNflGame.clock = match.status?.displayClock || event.status?.displayClock || '';
                                     existingNflGame.period = match.status?.period || event.status?.period || 0;
                                     existingNflGame.statusDetail = match.status?.type?.shortDetail || match.status?.type?.detail || event.status?.type?.shortDetail || '';
+                                    if (noteNflHeadline && !existingNflGame.headline) existingNflGame.headline = noteNflHeadline;
                                 }
                             }
 
@@ -429,7 +498,8 @@
         function switchPreseasonTab(subId) {
             activePreseasonSubTab = subId;
             ['picks', 'playoffs', 'variance'].forEach(t => {
-                const el = document.getElementById(`section-${t}`);
+                const elId = t === 'playoffs' ? 'section-preseason-playoffs' : `section-${t}`;
+                const el = document.getElementById(elId);
                 if (el) el.classList.toggle('hidden', t !== subId);
                 const nav = document.getElementById(`subnav-${t}`);
                 if (nav) {
@@ -441,13 +511,54 @@
                 }
             });
             if (subId === 'picks') renderSchedule();
-            if (subId === 'playoffs') renderPlayoffs();
+            if (subId === 'playoffs') {
+                if (typeof switchPlayoffSubMode === 'function') switchPlayoffSubMode(typeof playoffSubMode !== 'undefined' ? playoffSubMode : 'bracket');
+                else renderPlayoffs();
+            }
             if (subId === 'variance') renderVariance();
             renderIcons();
         }
 
+        let activeLabSubTab = 'trophies';
+        let activeChaosSubTab = 'sickos';
+
+        function switchSubTabGroup(containerPrefix, activeId, allIds, onActivate) {
+            allIds.forEach(t => {
+                const el = document.getElementById(`${containerPrefix}-${t}-view`);
+                if (el) el.classList.toggle('hidden', t !== activeId);
+                const nav = document.getElementById(`subnav-${t}`);
+                if (nav) {
+                    nav.className = t === activeId
+                        ? 'min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-full font-bold text-xs transition-all whitespace-nowrap bg-purple-600 text-white shadow-sm cursor-pointer active:scale-[0.98]'
+                        : 'min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-full font-semibold text-xs transition-all whitespace-nowrap bg-slate-800 text-slate-300 hover:text-white border border-slate-700 cursor-pointer active:scale-[0.98]';
+                }
+            });
+            if (typeof onActivate === 'function') onActivate(activeId);
+            renderIcons();
+        }
+
+        function switchLabTab(subId) {
+            activeLabSubTab = subId;
+            const handlers = {
+                trophies: () => typeof renderTrophiesView === 'function' && renderTrophiesView(),
+                rivalries: () => typeof renderRivalriesView === 'function' && renderRivalriesView(),
+                sandbox: () => typeof renderSandboxView === 'function' && renderSandboxView(),
+                portal: () => typeof renderPortalView === 'function' && renderPortalView(),
+            };
+            switchSubTabGroup('lab', subId, ['trophies', 'rivalries', 'sandbox', 'portal'], (id) => handlers[id]?.());
+        }
+
+        function switchChaosTab(subId) {
+            activeChaosSubTab = subId;
+            const handlers = {
+                sickos: () => typeof renderSickosView === 'function' && renderSickosView(),
+                badbeats: () => typeof renderBadBeatsView === 'function' && renderBadBeatsView(),
+            };
+            switchSubTabGroup('chaos', subId, ['sickos', 'badbeats'], (id) => handlers[id]?.());
+        }
+
         function switchTab(tabId) {
-            ['preseason', 'weekly', 'bonus', 'leaderboard', 'results', 'highlights', 'top25'].forEach(t => {
+            ['preseason', 'weekly', 'bonus', 'playoffs', 'leaderboard', 'results', 'highlights', 'top25', 'lab', 'chaos', 'stadiums'].forEach(t => {
                 const el = document.getElementById(`section-${t}`);
                 if(el) el.classList.add('hidden');
                 const navEl = document.getElementById(`nav-${t}`);
@@ -467,8 +578,12 @@
             if (tabId === 'leaderboard') renderLeaderboard();
             if (tabId === 'weekly') renderWeeklySchedule();
             if (tabId === 'bonus') renderBonusSchedule();
+            if (tabId === 'playoffs' && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
             if (tabId === 'highlights') renderHighlights();
             if (tabId === 'preseason') switchPreseasonTab(activePreseasonSubTab);
+            if (tabId === 'lab') switchLabTab(activeLabSubTab);
+            if (tabId === 'chaos') switchChaosTab(activeChaosSubTab);
+            if (tabId === 'stadiums' && typeof renderStadiumsView === 'function') renderStadiumsView();
             if (tabId === 'top25') {
                 top25ViewedWeek = getTop25CurrentWeek();
                 top25DraftWeek = 0;

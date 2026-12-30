@@ -424,10 +424,7 @@
             const container = document.getElementById('bonus-schedule-container');
             if (!select || !container) return;
             const totalWeeks = currentSport === 'CFB' ? 15 : 18;
-            if (!select.options.length) {
-                for (let week = 1; week <= totalWeeks; week++) select.add(new Option(`Week ${week}`, week));
-                select.value = actualCurrentWeek;
-            }
+            syncWeekSelectOptions(select, totalWeeks, actualCurrentWeek);
             const weekNum = parseInt(select.value) || actualCurrentWeek;
             refundUnselectedLockedBonusBets();
             const bonusBets = getBonusBets();
@@ -438,8 +435,13 @@
             });
             const bankroll = calculateBankroll(getBonusBets());
             if (!games.length) {
-                document.getElementById('bonus-bankroll-header').innerHTML = `<div><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Available</p><p class="text-2xl font-black font-mono text-[#4DFFBC]">${bankroll.available.toFixed(2)}</p></div><div><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Allocated</p><p class="text-2xl font-black font-mono text-white">${bankroll.allocated.toFixed(2)}</p></div><div><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Total</p><p class="text-2xl font-black font-mono text-white">${bankroll.total.toFixed(2)}</p></div><div><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Max Profit</p><p class="text-2xl font-black font-mono text-purple-400">+0.00</p></div>`;
-                container.innerHTML = renderEmptyState('No Games Scheduled', `There are no bonus betting markets scheduled for Week ${weekNum}.`, 'dollar-sign');
+                document.getElementById('bonus-bankroll-header').innerHTML = `
+                    <div class="p-1"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Available</p><p class="text-xl sm:text-2xl font-black font-mono text-[#4DFFBC]">${bankroll.available.toFixed(2)}</p></div>
+                    <div class="p-1"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Allocated</p><p class="text-xl sm:text-2xl font-black font-mono text-white">${bankroll.allocated.toFixed(2)}</p></div>
+                    <div class="p-1"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Total</p><p class="text-xl sm:text-2xl font-black font-mono text-white">${bankroll.total.toFixed(2)}</p></div>
+                    <div class="p-1"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">Max Profit</p><p class="text-xl sm:text-2xl font-black font-mono text-purple-400">+0.00</p></div>
+                `;
+                container.innerHTML = renderEmptyState('No Games Scheduled', `There are no bonus betting markets scheduled for ${getWeekLabel(weekNum)}.`, 'dollar-sign');
                 renderIcons();
                 return;
             }
@@ -450,13 +452,36 @@
                 ['Allocated', bankroll.allocated, 'text-white'],
                 ['Total', bankroll.total, 'text-white'],
                 ['Max Profit', maxProfit, 'text-purple-400']
-            ].map(([label, value, color]) => `<div><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">${label}</p><p class="text-2xl font-black font-mono ${color}">${label === 'Max Profit' ? '+' : ''}${value.toFixed(2)}</p></div>`).join('');
+            ].map(([label, value, color]) => `<div class="p-1"><p class="text-[10px] font-black uppercase tracking-widest text-slate-400">${label}</p><p class="text-xl sm:text-2xl font-black font-mono ${color}">${label === 'Max Profit' ? '+' : ''}${value.toFixed(2)}</p></div>`).join('');
+
+            const sortBonusList = list => [...list].sort((firstGame, secondGame) => {
+                const firstHasBet = hasBonusBetOnGame(bonusBets, firstGame);
+                const secondHasBet = hasBonusBetOnGame(bonusBets, secondGame);
+                return Number(secondHasBet) - Number(firstHasBet) || firstGame.dateObj - secondGame.dateObj;
+            });
+
+            let bonusHeadlineGames = [];
+            if (isBowlsWeek(weekNum)) {
+                bonusHeadlineGames = sortBonusList(games.filter(isCfpPostseasonGame));
+            }
+            if (!bonusHeadlineGames.length && typeof findGameOfTheWeek === 'function') {
+                const gotwGame = findGameOfTheWeek(games, weekNum);
+                if (gotwGame) bonusHeadlineGames = [gotwGame];
+            }
+            const bonusHeadlineKeys = new Set(bonusHeadlineGames.map(g => g.gameKey));
+            const bonusOtherGames = sortBonusList(games.filter(g => !bonusHeadlineKeys.has(g.gameKey)));
+            bonusHeadlineGames.forEach(g => { g.isGameOfTheWeek = true; });
+            bonusOtherGames.forEach(g => { g.isGameOfTheWeek = false; });
+            const orderedBonusGames = [...bonusHeadlineGames, ...bonusOtherGames];
+
+            let bonusGotwDividerShown = false;
+            let bonusOtherDividerShown = false;
             const now = new Date();
-            container.innerHTML = games.map(game => {
+            container.innerHTML = orderedBonusGames.map(game => {
                 const awayRank = getGameTeamRank(game, game.away);
                 const homeRank = getGameTeamRank(game, game.home);
-                const awayRankPrefix = awayRank ? `#${awayRank} ` : '';
-                const homeRankPrefix = homeRank ? `#${homeRank} ` : '';
+                const awayRankPrefix = awayRank ? `<span class="text-xs font-black text-purple-600 mr-1">#${awayRank}</span>` : '';
+                const homeRankPrefix = homeRank ? `<span class="text-xs font-black text-purple-600 mr-1">#${homeRank}</span>` : '';
                 const isFinished = !!(game.winner || game.isCompleted || game.statusState === 'post');
                 const isLive = !isFinished && game.statusState === 'in';
                 const locked = now > game.dateObj || isLive || isFinished;
@@ -483,35 +508,35 @@
                 let liveScoreboardHTML = '';
                 if (hasScores) {
                     liveScoreboardHTML = `
-                        <div class="mb-3 p-3 rounded-md bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm border border-slate-800">
+                        <div class="mb-3.5 p-3 sm:p-3.5 rounded-xl bg-slate-950 text-white flex flex-wrap items-center justify-between gap-3 shadow-sm border border-slate-800">
                             <div class="flex items-center gap-2.5 flex-wrap">
                                 <div class="flex items-center gap-1.5">
-                                    <span class="font-bold text-slate-200 text-xs">${awayRankPrefix}${game.away}</span>
-                                    <span class="font-mono font-black text-base text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700 shadow-inner">${awayScore}</span>
+                                    <span class="font-bold text-slate-200 text-xs sm:text-sm">${awayRankPrefix}${game.away}</span>
+                                    <span class="font-mono font-black text-base sm:text-lg text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700 shadow-inner">${awayScore}</span>
                                 </div>
                                 <span class="text-slate-500 font-black text-xs">@</span>
                                 <div class="flex items-center gap-1.5">
-                                    <span class="font-mono font-black text-base text-white bg-slate-800 px-2 py-0.5 rounded border border-slate-700 shadow-inner">${homeScore}</span>
-                                    <span class="font-bold text-slate-200 text-xs">${homeRankPrefix}${game.home}</span>
+                                    <span class="font-mono font-black text-base sm:text-lg text-white bg-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-700 shadow-inner">${homeScore}</span>
+                                    <span class="font-bold text-slate-200 text-xs sm:text-sm">${homeRankPrefix}${game.home}</span>
                                 </div>
                                 ${isLive ? `
-                                    <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-black bg-red-500/20 text-red-400 border border-red-500/30">
+                                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-red-500/20 text-red-400 border border-red-500/30">
                                         <span class="w-1.5 h-1.5 rounded-sm bg-[#FF4D4D] animate-pulse"></span>
                                         LIVE • ${getGameQuarterTimeDisplay(game)}
                                     </span>
                                     ${(typeof renderUpsetAlertBadge === 'function') ? renderUpsetAlertBadge(game, { size: 'xs' }) : ''}
                                 ` : `
-                                    <span class="px-2 py-0.5 rounded text-[10px] font-black bg-slate-800 text-slate-300 border border-slate-700 tracking-wider">FINAL</span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-slate-800 text-slate-300 border border-slate-700 tracking-wider">FINAL</span>
                                     ${(typeof renderUpsetAlertBadge === 'function') ? renderUpsetAlertBadge(game, { size: 'xs' }) : ''}
                                 `}
                             </div>
 
                             <div class="flex items-center gap-2 text-xs flex-wrap">
-                                <div class="bg-slate-800/90 px-3 py-1 rounded border border-slate-700 flex items-center gap-1.5 shadow-sm">
+                                <div class="bg-slate-800/90 px-3 py-1 rounded-lg border border-slate-700 flex items-center gap-1.5 shadow-sm">
                                     <span class="text-slate-400 uppercase text-[9px] font-black tracking-widest">Diff:</span>
-                                    <span class="font-bold text-blue-400 font-mono">${diffText}</span>
+                                    <span class="font-bold text-purple-400 font-mono">${diffText}</span>
                                 </div>
-                                <div class="bg-slate-800/90 px-3 py-1 rounded border border-slate-700 flex items-center gap-1.5 shadow-sm">
+                                <div class="bg-slate-800/90 px-3 py-1 rounded-lg border border-slate-700 flex items-center gap-1.5 shadow-sm">
                                     <span class="text-slate-400 uppercase text-[9px] font-black tracking-widest">Total:</span>
                                     <span class="font-mono font-bold text-white">${totalPoints} pts</span>
                                 </div>
@@ -528,12 +553,17 @@
                 if (!markets.length) return '';
                 const homeColors = getActiveColors()[game.home] || { primary: '#E2E8F0', secondary: '#1E293B' };
                 const awayColors = getActiveColors()[game.away] || { primary: '#CBD5E1', secondary: '#1E293B' };
-                const homeLogo = teamLogos[game.home] ? `<img src="${teamLogos[game.home]}" alt="${game.home} logo" class="w-8 h-8 logo-shadow object-contain">` : '';
-                const awayLogo = teamLogos[game.away] ? `<img src="${teamLogos[game.away]}" alt="${game.away} logo" class="w-8 h-8 logo-shadow object-contain">` : '';
+                const homeLogo = (typeof renderTeamLogo === 'function') ? renderTeamLogo(game.home, 'w-8 h-8') : (teamLogos[game.home] ? `<img src="${teamLogos[game.home]}" alt="${game.home} logo" class="w-8 h-8 logo-shadow object-contain">` : '');
+                const awayLogo = (typeof renderTeamLogo === 'function') ? renderTeamLogo(game.away, 'w-8 h-8') : (teamLogos[game.away] ? `<img src="${teamLogos[game.away]}" alt="${game.away} logo" class="w-8 h-8 logo-shadow object-contain">` : '');
                 const rows = markets.map(market => {
                     const wager = bonusBets[game.gameKey]?.[market.key] || {};
                     const selected = wager.side || '';
                     const currentWagerAmount = parseFloat(wager.amount) || 0;
+                    const payout = getBonusPotentialPayout(wager, market.key, game);
+                    const settlement = getBonusSettlementMarkup(game, market.key, wager);
+                    const result = getBonusWagerResult(game, market.key, wager);
+                    const liveTracking = getBonusLiveTracking(game, market.key, wager);
+
                     const choices = market.options.map((option, optionIndex) => {
                         const chosen = selected === option.side;
                         const hasLine = Number.isFinite(Number(option.line));
@@ -585,39 +615,162 @@
                             }
                         }
 
-                        const lineDivider = market.key === 'total' && optionIndex === 1 ? `<span class="self-center px-2 text-sm font-black text-slate-500 whitespace-nowrap">${Number(game.overUnder).toFixed(1)}</span>` : '';
+                        const lineDivider = market.key === 'total' && optionIndex === 1 
+                            ? `<div class="self-center px-1.5 sm:px-2 text-xs sm:text-sm font-black text-slate-400 font-mono shrink-0">${Number(game.overUnder).toFixed(1)}</div>` 
+                            : '';
                         const clickAmount = currentWagerAmount > 0 ? currentWagerAmount : (bankroll.available >= 1 ? 1 : (bankroll.available > 0 ? bankroll.available : 0));
                         const clickLine = chosen ? (Number.isFinite(Number(wager.line)) ? Number(wager.line) : (hasLine ? Number(option.line) : 'null')) : (hasLine ? Number(option.line) : 'null');
                         const clickOdds = chosen ? (Number.isFinite(Number(wager.odds)) ? Number(wager.odds) : (hasOdds ? Number(option.odds) : 'null')) : (hasOdds ? Number(option.odds) : 'null');
-                        return `${lineDivider}<button type="button" onclick="updateBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', '${bonusValue(option.side)}', ${clickAmount}, ${clickLine}, ${clickOdds})" class="flex-1 p-2 rounded border text-xs font-black transition-all ${chosen ? 'ring-2 ring-blue-600 shadow-sm' : 'border-slate-200'}" style="background-color:${chosen ? '#EFF6FF' : (option.side === game.home ? homeColors.primary : option.side === game.away ? awayColors.primary : '#FFFFFF')};color:${chosen ? '#1E40AF' : (option.side === game.home ? homeColors.secondary : option.side === game.away ? awayColors.secondary : '#1E293B')}" ${locked ? 'disabled' : ''}>${option.side}<span class="block text-[10px] opacity-80 font-bold">${detail}</span></button>`;
+
+                        // Keep original team/total colors when clicked
+                        const btnBg = option.side === game.home ? homeColors.primary : (option.side === game.away ? awayColors.primary : '#FFFFFF');
+                        const btnColor = option.side === game.home ? homeColors.secondary : (option.side === game.away ? awayColors.secondary : '#1E293B');
+
+                        // Determine outline / glow state: purple outline/glow for selected pick, green if right, red if wrong
+                        let selectionGlowClass = 'border-slate-200/90 hover:border-slate-300';
+                        if (chosen) {
+                            let isRight = false;
+                            let isWrong = false;
+                            if (result === 'win') {
+                                isRight = true;
+                            } else if (result === 'loss') {
+                                isWrong = true;
+                            } else if (isLive && liveTracking) {
+                                if (liveTracking.status === 'winning') isRight = true;
+                                else if (liveTracking.status === 'losing') isWrong = true;
+                            }
+
+                            if (isRight) {
+                                selectionGlowClass = 'pick-glow-green';
+                            } else if (isWrong) {
+                                selectionGlowClass = 'pick-glow-red';
+                            } else {
+                                selectionGlowClass = 'pick-glow-purple';
+                            }
+                        }
+
+                        return `${lineDivider}<button type="button" onclick="updateBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', '${bonusValue(option.side)}', ${clickAmount}, ${clickLine}, ${clickOdds})" class="flex-1 min-h-[46px] p-2.5 sm:p-3 rounded-xl border text-xs font-black transition-all duration-150 flex flex-col items-center justify-center text-center ${selectionGlowClass} ${locked ? 'cursor-not-allowed opacity-90' : 'cursor-pointer hover:brightness-95 active:scale-[0.98]'}" style="background-color:${btnBg};color:${btnColor};" ${locked ? 'disabled' : ''}><span>${option.side}</span><span class="block text-[10px] opacity-80 font-bold mt-0.5">${detail}</span></button>`;
                     }).join('');
-                    const payout = getBonusPotentialPayout(wager, market.key, game);
-                    const settlement = getBonusSettlementMarkup(game, market.key, wager);
-                    const result = getBonusWagerResult(game, market.key, wager);
-                    const liveTracking = getBonusLiveTracking(game, market.key, wager);
 
                     let settledClass = '';
-                    if (result === 'win') settledClass = 'stripe-win border-l-8 border-l-[#4DFFBC] pl-3';
-                    else if (result === 'loss') settledClass = 'stripe-loss border-l-8 border-l-[#FF4D4D] pl-3';
-                    else if (result === 'push') settledClass = 'stripe-push border-l-8 border-l-slate-400 pl-3';
+                    if (result === 'win') settledClass = 'stripe-win border-l-8 border-l-[#4DFFBC] pl-3 sm:pl-4';
+                    else if (result === 'loss') settledClass = 'stripe-loss border-l-8 border-l-[#FF4D4D] pl-3 sm:pl-4';
+                    else if (result === 'push') settledClass = 'stripe-push border-l-8 border-l-slate-400 pl-3 sm:pl-4';
                     else if (isLive && liveTracking) {
-                        if (liveTracking.status === 'winning') settledClass = 'stripe-win border-l-8 border-l-[#4DFFBC] pl-3';
-                        else if (liveTracking.status === 'losing') settledClass = 'stripe-loss border-l-8 border-l-[#FF4D4D] pl-3';
-                        else if (liveTracking.status === 'push') settledClass = 'stripe-push border-l-8 border-l-slate-400 pl-3';
+                        if (liveTracking.status === 'winning') settledClass = 'stripe-win border-l-8 border-l-[#4DFFBC] pl-3 sm:pl-4';
+                        else if (liveTracking.status === 'losing') settledClass = 'stripe-loss border-l-8 border-l-[#FF4D4D] pl-3 sm:pl-4';
+                        else if (liveTracking.status === 'push') settledClass = 'stripe-push border-l-8 border-l-slate-400 pl-3 sm:pl-4';
                     }
 
                     let trackingMarkup = '';
                     if (settlement) {
-                        trackingMarkup = `<div class="flex flex-col items-start justify-center gap-1 shrink-0">${settlement}${liveTracking?.badge ? `<span class="opacity-95 leading-tight">${liveTracking.badge}</span>` : ''}</div>`;
+                        trackingMarkup = `<div class="flex items-center gap-1.5 flex-wrap shrink-0">${settlement}${liveTracking?.badge ? `<span class="opacity-95 leading-tight">${liveTracking.badge}</span>` : ''}</div>`;
                     } else if (isLive && liveTracking?.badge) {
-                        trackingMarkup = `<div class="flex items-center gap-1.5 flex-wrap">${liveTracking.badge}</div>`;
+                        trackingMarkup = `<div class="flex items-center gap-1.5 flex-wrap shrink-0">${liveTracking.badge}</div>`;
                     }
 
-                    return `<div class="flex flex-col md:flex-row md:items-center gap-2 border-t border-slate-100 pt-3 ${settledClass}"><span class="w-24 text-xs font-black uppercase text-slate-500">${market.label}</span><div class="flex flex-1 gap-2">${choices}</div><div class="flex items-center gap-1"><button type="button" onclick="adjustBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', -1)" class="w-8 h-8 rounded bg-slate-200 hover:bg-slate-300 font-black" ${locked ? 'disabled' : ''}>-</button><input type="number" min="0" step="0.1" value="${wager.amount || ''}" onchange="updateBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', '${bonusValue(selected)}', this.value, ${Number.isFinite(Number(wager.line)) ? Number(wager.line) : 'null'}, ${Number.isFinite(Number(wager.odds)) ? Number(wager.odds) : 'null'})" class="w-20 h-8 rounded border border-slate-300 text-center font-black" ${locked ? 'disabled' : ''}><button type="button" onclick="adjustBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', 1)" class="w-8 h-8 rounded bg-slate-200 hover:bg-slate-300 font-black" ${locked || bankroll.available <= 0 ? 'disabled' : ''}>+</button></div>${!isFinished && payout ? `<span class="text-xs font-black text-blue-600 whitespace-nowrap">Potential: ${payout.toFixed(2)}</span>` : ''}${trackingMarkup}</div>`;
+                    const payoutBadge = (!isFinished && payout > 0)
+                        ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200/90 text-purple-700 text-xs font-black font-mono shadow-xs whitespace-nowrap">
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-purple-500">Potential</span>
+                            <span>$${payout.toFixed(2)}</span>
+                           </div>`
+                        : '';
+
+                    return `
+                        <div class="flex flex-col lg:flex-row lg:items-center gap-3 py-3 border-t border-slate-100 ${settledClass} transition-colors">
+                            <div class="w-full lg:w-24 shrink-0 flex items-center justify-between lg:block">
+                                <span class="text-xs font-black uppercase tracking-wider text-slate-500">${market.label}</span>
+                                ${wager.amount ? `<span class="lg:hidden text-[11px] font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded">$${parseFloat(wager.amount).toFixed(2)} bet</span>` : ''}
+                            </div>
+                            <div class="flex flex-1 items-center gap-2 sm:gap-2.5 min-w-0">
+                                ${choices}
+                            </div>
+                            <div class="flex items-center justify-between sm:justify-start gap-2.5 flex-wrap shrink-0 pt-1 lg:pt-0">
+                                <div class="inline-flex items-center rounded-xl border border-slate-200 bg-slate-50 p-0.5 shadow-xs">
+                                    <button type="button" aria-label="Decrease bet" onclick="adjustBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', -1)" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-200 text-slate-700 font-black text-sm flex items-center justify-center transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs cursor-pointer" ${locked ? 'disabled' : ''}>-</button>
+                                    <div class="relative flex items-center">
+                                        <span class="absolute left-2 text-xs font-black text-slate-400 select-none">$</span>
+                                        <input type="number" min="0" step="0.1" value="${wager.amount || ''}" placeholder="0" aria-label="Bet amount" onchange="updateBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', '${bonusValue(selected)}', this.value, ${Number.isFinite(Number(wager.line)) ? Number(wager.line) : 'null'}, ${Number.isFinite(Number(wager.odds)) ? Number(wager.odds) : 'null'})" class="w-16 h-8 pl-4 pr-1 bg-transparent text-center font-mono font-black text-xs text-slate-900 outline-none focus:ring-1 focus:ring-purple-500 rounded" ${locked ? 'disabled' : ''}>
+                                    </div>
+                                    <button type="button" aria-label="Increase bet" onclick="adjustBonusBetEncoded('${bonusValue(game.gameKey)}', '${bonusValue(market.key)}', 1)" class="w-8 h-8 rounded-lg bg-white hover:bg-slate-200 text-slate-700 font-black text-sm flex items-center justify-center transition-all active:scale-95 disabled:opacity-40 disabled:cursor-not-allowed shadow-xs cursor-pointer" ${locked || bankroll.available <= 0 ? 'disabled' : ''}>+</button>
+                                </div>
+                                ${payoutBadge}
+                                ${trackingMarkup}
+                            </div>
+                        </div>
+                    `;
                 }).join('');
                 const awayRecord = getTeamCurrentRecord(game.away, currentSport);
                 const homeRecord = getTeamCurrentRecord(game.home, currentSport);
-                return `<div class="p-4 rounded-md border border-slate-200 bg-white shadow-sm"><div class="flex flex-wrap justify-between items-center gap-2 border-b border-slate-200 pb-3 mb-3"><div class="flex items-center gap-3 min-w-0"><div class="flex items-center gap-1.5 shrink-0">${awayLogo}${homeLogo}</div><div class="min-w-0"><h3 class="font-black text-slate-900 truncate">${awayRankPrefix}${game.away} (${awayRecord}) ${game.isNeutral ? 'vs' : 'at'} ${homeRankPrefix}${game.home} (${homeRecord})</h3><p class="text-xs font-bold text-slate-500">${game.dateStr}</p></div></div><div class="flex items-center gap-2 shrink-0">${renderGameInfoBtn(game.gameKey, weekNum > actualCurrentWeek, { label: 'Game Info' })}${locked ? renderGameSummaryBtn(game.gameKey, { label: 'Game Summary' }) : ''}<span class="text-xs font-black uppercase ${statusColor}">${statusLabel}</span></div></div>${liveScoreboardHTML}${rows}</div>`;
+                const specialBadgesHTML = (typeof renderSpecialGameBadges === 'function') ? renderSpecialGameBadges(game, { size: 'xs', weekNum, isGotw: !!game.isGameOfTheWeek }) : '';
+                let sectionDividerHTML = '';
+                if (game.isGameOfTheWeek && !bonusGotwDividerShown) {
+                    bonusGotwDividerShown = true;
+                    const headlineLabel = isBowlsWeek(weekNum) && bonusHeadlineGames.length > 1
+                        ? 'Game of the Week • College Football Playoff'
+                        : 'Headline • Game of the Week';
+                    sectionDividerHTML = `
+                        <div class="flex items-center gap-2.5 mt-1 mb-2">
+                            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-300 font-black text-xs uppercase tracking-widest shadow-2xs">
+                                <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-400 text-amber-400"></i>
+                                <span>${headlineLabel}</span>
+                            </div>
+                            <div class="flex-1 h-px bg-amber-300/30"></div>
+                        </div>`;
+                } else if (!game.isGameOfTheWeek && bonusGotwDividerShown && !bonusOtherDividerShown) {
+                    bonusOtherDividerShown = true;
+                    const otherLabel = isBowlsWeek(weekNum) ? 'All Bowl Matchups' : 'All Matchups';
+                    sectionDividerHTML = `
+                        <div class="flex items-center gap-3 mt-5 mb-1">
+                            <span class="text-xs font-black uppercase tracking-widest text-white whitespace-nowrap">${otherLabel}</span>
+                            <div class="flex-1 h-px bg-slate-200"></div>
+                        </div>`;
+                }
+                const cardRingClass = game.isGameOfTheWeek && !isFinished ? 'border-amber-300 ring-2 ring-amber-400/50 shadow-md' : 'border-slate-200/90';
+                return `${sectionDividerHTML}
+                    <div class="p-4 sm:p-5 rounded-2xl border ${cardRingClass} bg-white shadow-sm hover:shadow-md transition-shadow">
+                        <div class="border-b border-slate-100 pb-3 mb-3.5 space-y-2.5">
+                            <!-- Row 1: Matchup Details (Logos, Team Names, Date) -->
+                            <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 w-full">
+                                <div class="flex items-center gap-1 shrink-0">
+                                    ${awayLogo}
+                                    ${homeLogo}
+                                </div>
+                                <div class="min-w-0 flex-1">
+                                    <h3 class="font-black text-sm sm:text-base text-slate-900 tracking-tight leading-snug">
+                                        ${awayRankPrefix}${game.away} <span class="text-[11px] font-semibold text-slate-500">(${awayRecord})</span> 
+                                        <span class="text-slate-400 font-bold mx-0.5 text-xs">${game.isNeutral ? 'vs' : 'at'}</span> 
+                                        ${homeRankPrefix}${game.home} <span class="text-[11px] font-semibold text-slate-500">(${homeRecord})</span>
+                                    </h3>
+                                    <p class="text-xs font-medium text-slate-500 mt-0.5 flex items-center gap-1.5">
+                                        <i data-lucide="calendar" class="w-3.5 h-3.5 text-slate-400"></i>
+                                        <span>${game.dateStr}</span>
+                                    </p>
+                                </div>
+                            </div>
+
+                            <!-- Row 2: Action Buttons & Status Pill (Moved down a line below team names) -->
+                            <div class="flex items-center gap-2 flex-wrap">
+                                ${renderGameInfoBtn(game.gameKey, weekNum > actualCurrentWeek, { label: 'Game Info' })}
+                                ${locked ? renderGameSummaryBtn(game.gameKey, { label: 'Game Summary' }) : ''}
+                                <span class="text-xs font-black uppercase tracking-wider px-2.5 py-1 rounded-full bg-slate-100 border border-slate-200/80 ${statusColor}">
+                                    ${statusLabel}
+                                </span>
+                            </div>
+
+                            <!-- Row 3: Special Game Badges (Below buttons and status pill with flex-wrap) -->
+                            ${specialBadgesHTML ? `
+                                <div class="w-full flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100/80">
+                                    ${specialBadgesHTML}
+                                </div>
+                            ` : ''}
+                        </div>
+                        ${liveScoreboardHTML}
+                        <div class="space-y-1">
+                            ${rows}
+                        </div>
+                    </div>
+                `;
             }).join('');
             renderIcons();
         }

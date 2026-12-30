@@ -14,19 +14,24 @@
             
             const weekSelect = document.getElementById('week-select');
             const lbWeekSelect = document.getElementById('lb-week-select');
+            const bonusWeekSelect = document.getElementById('bonus-week-select');
+            const highlightWeekSelect = document.getElementById('highlight-week-select');
             if(weekSelect) weekSelect.innerHTML = ''; 
             if(lbWeekSelect) lbWeekSelect.innerHTML = '';
+            if(bonusWeekSelect) bonusWeekSelect.innerHTML = '';
+            if(highlightWeekSelect) highlightWeekSelect.innerHTML = '';
             for(let w=1; w<=totalWeeks; w++) {
-                const opt1 = document.createElement('option');
-                opt1.value = w; opt1.innerText = `Week ${w}`; 
-                if(weekSelect) weekSelect.appendChild(opt1);
-                
-                const opt2 = document.createElement('option'); opt2.value = w; opt2.innerText = `Week ${w}`;
-                if(lbWeekSelect) lbWeekSelect.appendChild(opt2);
+                const label = getWeekLabel(w);
+                if(weekSelect) weekSelect.add(new Option(label, w));
+                if(lbWeekSelect) lbWeekSelect.add(new Option(label, w));
+                if(bonusWeekSelect) bonusWeekSelect.add(new Option(label, w));
+                if(highlightWeekSelect) highlightWeekSelect.add(new Option(label, w));
             }
             
             if (weekSelect) weekSelect.value = selectedWk;
             if (lbWeekSelect) lbWeekSelect.value = selectedWk;
+            if (bonusWeekSelect) bonusWeekSelect.value = selectedWk;
+            if (highlightWeekSelect) highlightWeekSelect.value = selectedWk;
         }
 
 
@@ -67,7 +72,7 @@
             const now = new Date();
 
             if (activeGames.length === 0) {
-                container.innerHTML = renderEmptyState('No Games Scheduled', `There are no matchups scheduled for Week ${weekNum}.`, 'calendar');
+                container.innerHTML = renderEmptyState('No Games Scheduled', `There are no matchups scheduled for ${getWeekLabel(weekNum)}.`, 'calendar');
                 renderIcons();
                 document.getElementById('weekly-progress').innerText = `0 / 0`;
                 return;
@@ -91,24 +96,59 @@
             const activeWeeklyPicks = getActiveWeeklyPicks();
             const activeColors = getActiveColors();
 
+            // Identify Game of the Week (all CFP Playoff games during Bowls week) and place at top of weekly picks
+            let headlineGames = [];
+            if (isBowlsWeek(weekNum)) {
+                headlineGames = activeGames.filter(isCfpPostseasonGame).sort((a, b) => a.dateObj - b.dateObj);
+            }
+            if (!headlineGames.length && typeof findGameOfTheWeek === 'function') {
+                const gotwGame = findGameOfTheWeek(activeGames, weekNum);
+                if (gotwGame) headlineGames = [gotwGame];
+            }
+
+            const headlineKeySet = new Set(headlineGames.map(g => g.gameKey));
+            const remaining = activeGames.filter(g => !headlineKeySet.has(g.gameKey)).sort((a, b) => a.dateObj - b.dateObj);
+            headlineGames.forEach(g => { g.isGameOfTheWeek = true; });
+            remaining.forEach(g => { g.isGameOfTheWeek = false; });
+            const displayGames = [...headlineGames, ...remaining];
+
+            let headlineDividerShown = false;
             let lastDayLabel = null;
 
-            activeGames.forEach(game => {
-                // --- Day-divider header ---
-                const dayLabel = game.dateObj instanceof Date && !isNaN(game.dateObj)
-                    ? game.dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'America/New_York' })
-                    : null;
-                if (dayLabel && dayLabel !== lastDayLabel) {
-                    lastDayLabel = dayLabel;
-                    const divider = document.createElement('div');
-                    divider.className = 'flex items-center gap-3 mt-4 mb-1 first:mt-0';
-                    divider.innerHTML = `
-                        <span class="text-xs font-black uppercase tracking-widest text-white whitespace-nowrap">${dayLabel}</span>
-                        <div class="flex-1 h-px bg-slate-200"></div>`;
-                    container.appendChild(divider);
+            displayGames.forEach(game => {
+                if (game.isGameOfTheWeek) {
+                    if (!headlineDividerShown) {
+                        headlineDividerShown = true;
+                        const headlineTitle = isBowlsWeek(weekNum) && headlineGames.length > 1
+                            ? 'Game of the Week • College Football Playoff'
+                            : 'Headline • Game of the Week';
+                        const headlineDivider = document.createElement('div');
+                        headlineDivider.className = 'flex items-center gap-2.5 mt-2 mb-2 first:mt-0';
+                        headlineDivider.innerHTML = `
+                            <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-500/30 text-amber-700 font-black text-xs uppercase tracking-widest shadow-2xs">
+                                <i data-lucide="star" class="w-3.5 h-3.5 fill-amber-500 text-amber-500"></i>
+                                <span>${headlineTitle}</span>
+                            </div>
+                            <div class="flex-1 h-px bg-amber-300/40"></div>`;
+                        container.appendChild(headlineDivider);
+                    }
+                } else {
+                    // --- Day-divider header ---
+                    const dayLabel = game.dateObj instanceof Date && !isNaN(game.dateObj)
+                        ? game.dateObj.toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'America/New_York' })
+                        : null;
+                    if (dayLabel && dayLabel !== lastDayLabel) {
+                        lastDayLabel = dayLabel;
+                        const divider = document.createElement('div');
+                        divider.className = 'flex items-center gap-3 mt-4 mb-1 first:mt-0';
+                        divider.innerHTML = `
+                            <span class="text-xs font-black uppercase tracking-widest text-white whitespace-nowrap">${dayLabel}</span>
+                            <div class="flex-1 h-px bg-slate-200"></div>`;
+                        container.appendChild(divider);
+                    }
                 }
 
-                const effectivePick = activeWeeklyPicks[game.gameKey] || activePicks[game.gameKey];
+                const effectivePick = getEffectiveGamePick(game, activeWeeklyPicks, activePicks);
                 const isFinished = !!(game.isCompleted || game.winner || game.statusState === 'post');
                 const isLive = !isFinished && game.statusState === 'in';
                 const isLocked = now > game.dateObj || isLive || isFinished;
@@ -169,10 +209,16 @@
                     ? renderUpsetAlertBadge(game, { size: 'xs' })
                     : '';
 
+                const specialBadgesHTML = (typeof renderSpecialGameBadges === 'function')
+                    ? renderSpecialGameBadges(game, { size: 'xs', weekNum, isGotw: !!game.isGameOfTheWeek })
+                    : '';
+
                 if (isLive && upsetInfo.isUpsetAlert) {
                     rowBgClass = upsetInfo.severity === 'critical'
                         ? 'bg-white border-rose-300 ring-2 ring-rose-400/40 shadow-md'
                         : 'bg-white border-amber-300 ring-2 ring-amber-400/30 shadow-md';
+                } else if (game.isGameOfTheWeek && !isFinished) {
+                    rowBgClass = 'bg-white border-amber-300 ring-2 ring-amber-400/50 shadow-md';
                 }
 
                 let teamLogoHTML = renderTeamLogo(team, 'w-7 h-7');
@@ -190,12 +236,13 @@
 
                 row.innerHTML = `
                     <div class="flex justify-between items-center text-[10px] font-black uppercase tracking-widest text-slate-400 mb-2.5 border-b border-slate-200/80 pb-2">
-                        <div class="flex space-x-2 sm:space-x-3 items-center flex-wrap gap-y-1">
+                        <div class="flex items-center flex-wrap gap-1.5 sm:gap-2">
                             <span class="font-bold text-slate-600">${game.dateStr}</span>
                             ${renderGameInfoBtn(game.gameKey, isFutureWeek, { size: 'xs' })}
                             ${isLocked ? renderGameSummaryBtn(game.gameKey, { size: 'xs' }) : ''}
                             ${resultBadge}
                             ${upsetBadgeHTML}
+                            ${specialBadgesHTML}
                         </div>
                         ${statusTag}
                     </div>
@@ -276,6 +323,10 @@
         }
 
         function makeWeeklyPick(gameKey, winner, dateString, statusState) {
+            if (!currentUser) {
+                if (typeof openLoginModal === 'function') openLoginModal();
+                return;
+            }
             const gameDate = new Date(dateString);
             if (new Date() > gameDate || statusState === 'in' || statusState === 'post') {
                 return alert("This game is locked or has already started.");

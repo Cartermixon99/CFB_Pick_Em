@@ -16,6 +16,20 @@ node -e "
   JSON.parse(require('fs').readFileSync('database.rules.json'));
   const rc = JSON.parse(require('fs').readFileSync('.firebaserc'));
   console.log('   Target Project: ' + (rc.projects && rc.projects.default ? rc.projects.default : 'unknown'));
+  const fs = require('fs');
+  const path = require('path');
+  function validateJsonDir(dir) {
+    if (!fs.existsSync(dir)) return;
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) validateJsonDir(full);
+      else if (entry.name.endsWith('.json')) {
+        JSON.parse(fs.readFileSync(full));
+        console.log('   Validated ' + full);
+      }
+    }
+  }
+  validateJsonDir('data');
 "
 echo "✅ Firebase configuration and database rules are valid JSON."
 

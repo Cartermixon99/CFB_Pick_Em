@@ -92,7 +92,7 @@
                     let gradedPlayers = activeLeaderboard.map(player => {
                         let correct = 0; let graded = 0; let units = 0;
                         weekGames.forEach(game => {
-                            const effectivePick = (player.weeklyPicks && player.weeklyPicks[game.gameKey]) ? player.weeklyPicks[game.gameKey] : (player.picks && player.picks[game.gameKey]);
+                            const effectivePick = getEffectiveGamePick(game, player.weeklyPicks, player.picks);
                             if (game.isCompleted && effectivePick) {
                                 graded++;
                                 let mlPickNum = effectivePick === game.home ? game.mlHomeNum : game.mlAwayNum;
@@ -269,16 +269,12 @@
             if (!weekSelect || !status || !knowers || !busts) return;
 
             const totalWeeks = currentSport === 'CFB' ? 15 : 18;
-            if (weekSelect.options.length !== totalWeeks) {
-                weekSelect.innerHTML = '';
-                for (let week = 1; week <= totalWeeks; week++) weekSelect.add(new Option(`Week ${week}`, week));
-                weekSelect.value = actualCurrentWeek;
-            }
+            syncWeekSelectOptions(weekSelect, totalWeeks, actualCurrentWeek);
             const selectedWeek = parseInt(weekSelect.value, 10) || actualCurrentWeek;
             const weeks = highlightsScope === 'year' ? Array.from({ length: totalWeeks }, (_, index) => index + 1) : [selectedWeek];
             const renderId = ++highlightsRenderId;
             status.classList.remove('hidden');
-            status.innerText = `Loading ${highlightsScope === 'year' ? 'season' : `Week ${selectedWeek}`} records...`;
+            status.innerText = `Loading ${highlightsScope === 'year' ? 'season' : getWeekLabel(selectedWeek)} records...`;
             knowers.innerHTML = '';
             busts.innerHTML = '';
             await Promise.all(weeks.map(week => loadOddsForWeek(week)));
@@ -311,7 +307,7 @@
                 const bonusEntries = [];
                 weeks.forEach(week => {
                     (gamesByWeek[week] || []).forEach(game => {
-                        const pick = player.weeklyPicks?.[game.gameKey] || player.picks?.[game.gameKey];
+                        const pick = getEffectiveGamePick(game, player.weeklyPicks, player.picks);
                         if (pick) pickEntries.push({ game, pick, graded: Boolean(game.isCompleted && game.winner), correct: game.winner === pick });
                         const wagers = player.bonusBets?.[game.gameKey] || {};
                         ['moneyline', 'spread', 'total'].forEach(market => {
@@ -367,7 +363,7 @@
                 const winner = candidates.reduce((current, record) => compare(compareValue(record[entryField]), compareValue(current[entryField])) ? record : current);
                 return { username: winner.username, value: valueTransform(winner[entryField]), entry: winner[entryField] };
             };
-            const period = highlightsScope === 'year' ? 'Full-year' : `Week ${selectedWeek}`;
+            const period = highlightsScope === 'year' ? 'Full-year' : getWeekLabel(selectedWeek);
             const metrics = [
                 { label: 'Highest Accuracy', value: accuracyByPickCount('wins', (a, b) => a > b), format: value => `${value.toFixed(1)}%`, detail: record => `${record.wins.length} correct from ${record.graded.length} graded picks` },
                 { label: 'Most profit', value: best('units', (a, b) => a > b), format: value => `${value >= 0 ? '+' : ''}${value.toFixed(2)}u`, detail: record => `${record.bonusWins.length} wins from ${record.settledBonus?.length || 0} settled bets` },

@@ -1,23 +1,76 @@
         // --- APP INITIALIZATION ---
+        function browseAsGuest() {
+            const modal = document.getElementById('login-modal');
+            if (modal) modal.classList.add('hidden');
+            const userChip = document.getElementById('user-display');
+            const userLabel = document.getElementById('current-username');
+            if (userChip && userLabel) {
+                userLabel.innerText = 'Sign In';
+                userChip.classList.remove('hidden');
+                userChip.classList.add('flex', 'cursor-pointer');
+                userChip.onclick = openLoginModal;
+            }
+            const curTab = document.getElementById('section-lab')?.classList.contains('hidden') && document.getElementById('section-chaos')?.classList.contains('hidden');
+            if (curTab) switchTab('lab');
+        }
+
+        function openLoginModal() {
+            const modal = document.getElementById('login-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+
         window.onload = () => {
-            switchTab('weekly');
-            document.getElementById('login-modal').classList.remove('hidden');
+            const params = new URLSearchParams(window.location.search);
+            const initialTab = params.get('tab');
+            const initialSub = params.get('sub');
+            if (initialTab === 'lab') {
+                if (initialSub) activeLabSubTab = initialSub;
+                browseAsGuest();
+                switchTab('lab');
+            } else if (initialTab === 'chaos') {
+                if (initialSub) activeChaosSubTab = initialSub;
+                browseAsGuest();
+                switchTab('chaos');
+            } else if (initialTab === 'stadiums') {
+                browseAsGuest();
+                switchTab('stadiums');
+            } else if (initialTab === 'playoffs') {
+                browseAsGuest();
+                switchTab('playoffs');
+            } else if (initialTab === 'preseason' && initialSub === 'playoffs') {
+                const mode = params.get('mode');
+                if (mode && typeof playoffSubMode !== 'undefined') playoffSubMode = mode;
+                activePreseasonSubTab = 'playoffs';
+                browseAsGuest();
+                switchTab('preseason');
+            } else {
+                switchTab('weekly');
+                document.getElementById('login-modal').classList.remove('hidden');
+            }
             for(let w = 1; w <= 15; w++) cfbGamesByWeek[w] = [];
             for(let w = 1; w <= 18; w++) nflGamesByWeek[w] = [];
             fetchLiveResults();
             setInterval(refreshTop25Week, 30000);
+            setTimeout(() => {
+                if (typeof ensureTrophiesLoaded === 'function') ensureTrophiesLoaded().catch(() => {});
+                if (typeof ensureSickosLoaded === 'function') ensureSickosLoaded().catch(() => {});
+            }, 1500);
         };
         
         function startFirebaseListeners() {
             db.ref('leaderboard').on('value', (snapshot) => {
                 cfbLeaderboardData = [];
                 snapshot.forEach(child => { cfbLeaderboardData.push(child.val()); });
-                if (currentUser && currentSport === 'CFB') {
-                    renderLeaderboard();
-                    calculateAccuracy();
-                    renderHighlights();
-                    const weeklySec = document.getElementById('section-weekly');
-                    if (weeklySec && !weeklySec.classList.contains('hidden')) renderWeeklySchedule();
+                if (currentSport === 'CFB') {
+                    if (currentUser) {
+                        renderLeaderboard();
+                        calculateAccuracy();
+                        renderHighlights();
+                        const weeklySec = document.getElementById('section-weekly');
+                        if (weeklySec && !weeklySec.classList.contains('hidden')) renderWeeklySchedule();
+                    }
+                    const playoffSec = document.getElementById('section-playoffs');
+                    if (playoffSec && !playoffSec.classList.contains('hidden') && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
                 }
             }, (error) => console.error('CFB leaderboard sync failed:', error));
             db.ref('nfl_leaderboard').on('value', (snapshot) => {
@@ -29,6 +82,8 @@
                     renderHighlights();
                     const weeklySec = document.getElementById('section-weekly');
                     if (weeklySec && !weeklySec.classList.contains('hidden')) renderWeeklySchedule();
+                    const playoffSec = document.getElementById('section-playoffs');
+                    if (playoffSec && !playoffSec.classList.contains('hidden') && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
                 }
             }, (error) => console.error('NFL leaderboard sync failed:', error));
             db.ref('top25/CFB').on('value', (snapshot) => {
@@ -80,13 +135,22 @@
                 startPickAutosave();
                 document.getElementById('login-modal').classList.add('hidden');
                 document.getElementById('current-username').innerText = currentUser;
-                document.getElementById('user-display').classList.remove('hidden');
+                const userChip = document.getElementById('user-display');
+                if (userChip) {
+                    userChip.classList.remove('hidden', 'cursor-pointer');
+                    userChip.onclick = null;
+                }
+                if (typeof stadiumListenerAttached !== 'undefined') stadiumListenerAttached = false;
+                if (typeof ensureVenuesLoaded === 'function' && !document.getElementById('section-stadiums')?.classList.contains('hidden')) {
+                    renderStadiumsView();
+                }
                 
                 db.ref('leaderboard/' + currentUser).once('value').then(snap => {
                     const dbData = snap.val();
                     cfbPicks = (dbData && dbData.picks) ? dbData.picks : (JSON.parse(localStorage.getItem('cfbPicks_2026_User_' + currentUser)) || {});
                     cfbWeeklyPicks = (dbData && dbData.weeklyPicks) ? dbData.weeklyPicks : (JSON.parse(localStorage.getItem('cfbPicks_2026_Weekly_' + currentUser)) || {});
                     cfbPlayoffPicks = (dbData && dbData.playoffPicks) ? dbData.playoffPicks : (JSON.parse(localStorage.getItem('cfbPlayoffPicks_2026_User_' + currentUser)) || {});
+                    cfbBracketPicks = (dbData && dbData.cfpBracketPicks) ? dbData.cfpBracketPicks : (JSON.parse(localStorage.getItem('cfbBracketPicks_2026_User_' + currentUser)) || {});
                     cfbBonusBets = (dbData && dbData.bonusBets) ? dbData.bonusBets : (JSON.parse(localStorage.getItem('cfbBonusBets_2026_User_' + currentUser)) || {});
                     refreshApp();
                 });
@@ -123,6 +187,7 @@
             }
             if (!document.getElementById('section-weekly').classList.contains('hidden')) renderWeeklySchedule();
             if (!document.getElementById('section-bonus').classList.contains('hidden')) renderBonusSchedule();
+            if (!document.getElementById('section-playoffs')?.classList.contains('hidden') && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
             renderLeaderboard();
             calculateAccuracy();
         }
@@ -163,6 +228,7 @@
         }
 
         function submitSeasonPicks() {
+            if (!currentUser) return openLoginModal();
             if (isSeasonLocked()) return alert("The season has started. Submissions are locked.");
             const path = currentSport === 'CFB' ? 'leaderboard/' : 'nfl_leaderboard/';
             const p = getActivePicks();
@@ -172,6 +238,7 @@
         }
 
         function submitWeeklyPicks() {
+            if (!currentUser) return openLoginModal();
             const path = currentSport === 'CFB' ? 'leaderboard/' : 'nfl_leaderboard/';
             const wp = getActiveWeeklyPicks();
             db.ref(path + currentUser).update({ username: currentUser, weeklyPicks: wp, timestamp: new Date().toISOString() })
@@ -180,6 +247,7 @@
         }
 
         function submitBonusBets() {
+            if (!currentUser) return openLoginModal();
             const path = currentSport === 'CFB' ? 'leaderboard/' : 'nfl_leaderboard/';
             const bonusBets = currentSport === 'CFB' ? cfbBonusBets : nflBonusBets;
             db.ref(path + currentUser).update({ username: currentUser, bonusBets, timestamp: new Date().toISOString() })
