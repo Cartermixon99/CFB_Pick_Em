@@ -3,8 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="color-scheme" content="light">
-    <title>Carter's Pick 'Em (CFB &amp; NFL)</title>
+    <meta name="color-scheme" content="dark">
+    <title>Carter's Sports — Live Scores, Watch Guide &amp; Pick 'Em</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
@@ -18,35 +18,48 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <link rel="stylesheet" href="css/styles.css?v=20261211c">
 </head>
-<body class="font-sans text-slate-800 min-h-screen bg-slate-100 sm:bg-slate-200 antialiased flex flex-col">
+<body class="font-sans text-slate-100 min-h-screen bg-black antialiased flex flex-col">
 
-    <!-- Sticky Mobile & Desktop App Header -->
-    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur-md text-white shadow-md border-b border-slate-800 px-3 py-2.5 sm:px-6">
-        <div class="max-w-5xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
-            <!-- Brand & Sport Title -->
-            <div class="flex items-center gap-2 min-w-0">
-                <div class="w-8 h-8 rounded-lg bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-400 shrink-0 shadow-inner">
-                    <i data-lucide="trophy" class="w-4 h-4" id="header-brand-icon"></i>
+    <!-- Sticky Real Sports Style App Header -->
+    <header class="sticky top-0 z-40 bg-black/90 backdrop-blur-xl text-white border-b border-white/[0.08] px-3 py-2.5 sm:px-6">
+        <div class="max-w-6xl mx-auto flex items-center justify-between gap-2 sm:gap-4">
+            <!-- Brand & Home Trigger -->
+            <button type="button" onclick="switchTab('home')" class="flex items-center gap-2 min-w-0 cursor-pointer group shrink-0 text-left">
+                <div class="w-8 h-8 rounded-xl bg-white text-black flex items-center justify-center shrink-0 shadow-sm group-hover:scale-105 transition-transform">
+                    <i data-lucide="zap" class="w-4 h-4 fill-black" id="header-brand-icon"></i>
                 </div>
-                <div class="min-w-0">
-                    <h1 class="text-sm sm:text-base font-black tracking-tight text-white flex items-center gap-1.5 truncate" id="main-title" aria-hidden="true"></h1>
+                <div class="min-w-0 leading-tight">
+                    <div class="text-sm sm:text-base font-black tracking-tight text-white truncate">Carter's</div>
+                    <div class="hidden sm:block text-[9px] font-bold uppercase tracking-[0.18em] text-slate-400">Daily Sports</div>
                 </div>
-            </div>
+            </button>
 
-            <!-- Segmented Sport Switcher -->
-            <div class="flex items-center bg-slate-950 p-1 rounded-lg border border-slate-800 shrink-0 shadow-inner">
-                <button id="toggle-cfb" class="px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all bg-purple-600 text-white rounded shadow-sm flex items-center gap-1.5 cursor-pointer" onclick="setSport('CFB')">
-                    <i data-lucide="trophy" class="w-3.5 h-3.5"></i> CFB
+            <!-- Primary Desktop Navigation -->
+            <nav aria-label="Primary" class="hidden md:flex items-center gap-1 bg-[#121215] p-1 rounded-full border border-white/[0.08]">
+                <button id="topnav-home" type="button" onclick="switchTab('home')" class="px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 bg-white text-black shadow-sm">
+                    <i data-lucide="home" class="w-3.5 h-3.5"></i> Home
                 </button>
-                <button id="toggle-nfl" class="px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all text-slate-400 hover:text-white rounded flex items-center gap-1.5 cursor-pointer" onclick="setSport('NFL')">
-                    <i data-lucide="shield" class="w-3.5 h-3.5"></i> NFL
+                <button id="topnav-league" type="button" onclick="switchTab('league')" class="px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/[0.06]">
+                    <i data-lucide="trophy" class="w-3.5 h-3.5"></i> Leagues
                 </button>
-            </div>
+                <button id="topnav-watchguide" type="button" onclick="switchTab('watchguide')" class="px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/[0.06]">
+                    <i data-lucide="tv" class="w-3.5 h-3.5"></i> Watch Guide
+                </button>
+                <button id="topnav-thelab" type="button" onclick="switchTab('thelab')" class="px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/[0.06]">
+                    <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> The Lab
+                </button>
+            </nav>
 
-            <!-- User Profile Chip -->
-            <div id="user-display" class="hidden items-center gap-1.5 shrink-0 bg-slate-800/90 px-2.5 py-1 rounded-full border border-slate-700 text-xs font-bold text-slate-200">
-                <i data-lucide="user" class="w-3.5 h-3.5 text-purple-400"></i>
-                <span id="current-username" class="truncate max-w-[85px] sm:max-w-none">User</span>
+            <!-- Right Utilities: Quick Favorites / Watch Prefs + Profile -->
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" onclick="openWatchGuidePrefs()" title="Favorite Teams &amp; League Priority" aria-label="Favorite Teams and League Priority" class="min-w-[36px] min-h-[36px] sm:px-2.5 sm:py-1.5 rounded-full bg-[#141418] hover:bg-[#1e1e24] border border-white/[0.08] text-amber-400 flex items-center justify-center gap-1 text-xs font-bold cursor-pointer transition-colors">
+                    <i data-lucide="star" class="w-3.5 h-3.5"></i>
+                    <span class="hidden lg:inline text-slate-200">Favorites</span>
+                </button>
+                <div id="user-display" class="hidden items-center gap-1.5 shrink-0 bg-[#141418] px-2.5 py-1.5 rounded-full border border-white/[0.08] text-xs font-bold text-slate-200">
+                    <i data-lucide="user" class="w-3.5 h-3.5 text-purple-400"></i>
+                    <span id="current-username" class="truncate max-w-[80px] sm:max-w-none">User</span>
+                </div>
             </div>
         </div>
     </header>
@@ -56,8 +69,11 @@
     </div>
 
     <!-- Login Modal -->
-    <div id="login-modal" class="fixed inset-0 bg-slate-950/90 z-50 flex items-center justify-center backdrop-blur-md p-4">
-        <div class="bg-slate-900 text-white p-7 rounded-lg shadow-2xl max-w-sm w-full text-center border border-slate-800">
+    <div id="login-modal" class="fixed inset-0 bg-slate-950/90 z-50 hidden flex items-center justify-center backdrop-blur-md p-4" onclick="if(event.target === this && typeof closeLoginModal === 'function') closeLoginModal()">
+        <div class="bg-slate-900 text-white p-7 rounded-lg shadow-2xl max-w-sm w-full text-center border border-slate-800 relative" onclick="event.stopPropagation()">
+            <button type="button" onclick="closeLoginModal()" aria-label="Close Sign In" class="absolute top-3 right-3 text-slate-400 hover:text-white p-1.5 rounded-lg transition-colors cursor-pointer">
+                <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
             <div class="w-12 h-12 mx-auto mb-3 rounded-md bg-purple-600/10 border border-purple-500/20 flex items-center justify-center text-purple-400">
                 <i data-lucide="trophy" class="w-6 h-6"></i>
             </div>
@@ -70,8 +86,8 @@
             </div>
             <input type="text" id="username-input" autocapitalize="none" autocorrect="off" spellcheck="false" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-md font-bold text-center text-base text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 mb-3 transition-all" placeholder="Username" onkeydown="if(event.key === 'Enter') { const p = document.getElementById('password-input'); if(p && !p.value) p.focus(); else login(); }">
             <input type="password" id="password-input" class="w-full p-3 bg-slate-950 border border-slate-700 rounded-md font-bold text-center text-base text-white focus:outline-none focus:border-purple-500 focus:ring-1 focus:ring-purple-500 mb-5 transition-all" placeholder="Password" onkeydown="if(event.key === 'Enter') login()">
-            <button onclick="login()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm py-3 rounded-md transition-colors shadow uppercase tracking-wider cursor-pointer">Enter Dashboard</button>
-            <button type="button" onclick="browseAsGuest()" class="w-full mt-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs py-2.5 rounded-md transition-colors border border-slate-700 cursor-pointer">Explore CFB Lab &amp; Sickos without signing in</button>
+            <button onclick="login()" class="w-full bg-purple-600 hover:bg-purple-700 text-white font-bold text-sm py-3 rounded-md transition-colors shadow uppercase tracking-wider cursor-pointer">Enter</button>
+            <button type="button" onclick="closeLoginModal()" class="w-full mt-2.5 bg-slate-800 hover:bg-slate-700 text-slate-300 hover:text-white font-bold text-xs py-2.5 rounded-md transition-colors border border-slate-700 cursor-pointer">Stay on Home without signing in</button>
             <p id="login-error" class="text-[#FF4D4D] font-bold text-xs mt-3 hidden"></p>
         </div>
     </div>
@@ -233,46 +249,21 @@
 
 
     <!-- Edge-to-Edge Fluid Mobile Shell / Responsive Desktop Canvas -->
-    <main class="dashboard-shell w-full max-w-5xl mx-auto px-2.5 py-3 sm:px-6 sm:py-6 sm:mt-4 bg-[#4b4e53] sm:rounded-xl sm:shadow-sm sm:border sm:border-slate-200 relative z-10 flex-grow">
-        
-        <!-- Mobile Touch Pill Navigation -->
-        <div class="mb-4 sm:mb-6 overflow-x-auto no-scrollbar scroll-smooth -mx-2.5 px-2.5 sm:mx-0 sm:px-0">
-            <div class="flex items-center gap-1.5 sm:gap-2 pb-1 min-w-max">
-                <button id="nav-weekly" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-purple-600 text-white shadow-sm" onclick="switchTab('weekly')">
-                    <i data-lucide="calendar" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Weekly Picks
-                </button>
-                <button id="nav-bonus" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('bonus')">
-                    <i data-lucide="coins" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Bonus Bets
-                </button>
-                <button id="nav-playoffs" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('playoffs')">
-                    <i data-lucide="trophy" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Playoffs
-                </button>
-                <button id="nav-top25" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('top25')">
-                    <i data-lucide="list-ordered" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Top 25
-                </button>
-                <button id="nav-leaderboard" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('leaderboard')">
-                    <i data-lucide="award" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Leaderboard
-                </button>
-                <button id="nav-highlights" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('highlights')">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Highlights
-                </button>
-                <button id="nav-results" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('results')">
-                    <i data-lucide="target" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> My Accuracy
-                </button>
-                <button id="nav-preseason" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('preseason')">
-                    <i data-lucide="compass" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Preseason
-                </button>
-                <button id="nav-lab" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('lab')">
-                    <i data-lucide="flask-conical" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> CFB Lab
-                </button>
-                <button id="nav-chaos" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('chaos')">
-                    <i data-lucide="flame" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Chaos &amp; Beats
-                </button>
-                <button id="nav-stadiums" class="px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80" onclick="switchTab('stadiums')">
-                    <i data-lucide="map-pin" class="w-3.5 h-3.5 sm:w-4 sm:h-4"></i> Stadiums
-                </button>
-            </div>
-        </div>
+    <main class="dashboard-shell rs-dashboard-canvas w-full max-w-6xl mx-auto px-2.5 py-3 sm:px-5 sm:py-5 sm:mt-3 bg-[#09090b] sm:rounded-2xl sm:border sm:border-white/[0.08] relative z-10 flex-grow mb-4">
+
+        <!-- SECTION 0: REAL SPORTS STYLE DAILY HOMEPAGE -->
+        <div id="section-home" class="block"></div>
+
+        <!-- SECTION 1: UNIFIED LEAGUE HUB (CFB, NFL, CBB, CBASE, NBA, NHL) -->
+        <div id="section-league-hub" class="hidden space-y-4">
+            <!-- League Switcher & Sub-Navigation Shell (populated by js/league_hub.js) -->
+            <div id="league-hub-header"></div>
+
+            <!-- Dynamic Multi-League Engine Container (CBB, CBASE, NBA, NHL, & NFL Power Rankings) -->
+            <div id="section-dynamic-league" class="hidden"></div>
+
+            <!-- Legacy CFB / NFL Pick'em Engine Wrapper (100% preserved) -->
+            <div id="section-legacy-wrapper" class="hidden">
 
         <!-- SECTION 2B: BONUS BETS -->
         <div id="section-bonus" class="hidden">
@@ -487,7 +478,6 @@
                 </button>
             </div>
             <p class="text-xs text-slate-400 mt-2 font-semibold uppercase tracking-wider text-center">Individual games lock instantly at kickoff.</p>
-            </div>
         </div>
 
         <!-- SECTION 4: LEADERBOARD -->
@@ -619,9 +609,33 @@
                 <div id="finalized-user-picks-container" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
             </section>
         </div>
+            </div> <!-- /#section-legacy-wrapper -->
+        </div> <!-- /#section-league-hub -->
+
+        <!-- SECTION: THE LAB (Unified Hub: CFB Lab + Chaos & Beats + Stadiums) -->
+        <div id="section-thelab" class="hidden space-y-4">
+            <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 text-white">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-purple-400">Research, Chaos &amp; Venues</p>
+                        <h2 class="text-lg sm:text-xl font-black text-white tracking-tight">The Lab</h2>
+                    </div>
+                    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+                        <button id="thelab-subnav-cfblab" type="button" onclick="switchTheLabTab('cfblab')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-bold text-xs transition-all whitespace-nowrap bg-white text-black shadow-sm cursor-pointer">
+                            <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i> CFB Lab
+                        </button>
+                        <button id="thelab-subnav-chaos" type="button" onclick="switchTheLabTab('chaos')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-bold text-xs transition-all whitespace-nowrap bg-[#1a1a1f] text-slate-300 hover:text-white border border-white/[0.08] cursor-pointer">
+                            <i data-lucide="flame" class="w-3.5 h-3.5"></i> Chaos &amp; Beats
+                        </button>
+                        <button id="thelab-subnav-stadiums" type="button" onclick="switchTheLabTab('stadiums')" class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-bold text-xs transition-all whitespace-nowrap bg-[#1a1a1f] text-slate-300 hover:text-white border border-white/[0.08] cursor-pointer">
+                            <i data-lucide="map-pin" class="w-3.5 h-3.5"></i> Stadiums
+                        </button>
+                    </div>
+                </div>
+            </div>
 
         <!-- SECTION 7: CFB LAB (Title Belts, Rivalry Salt, Metric Sandbox, Transfer Portal) -->
-        <div id="section-lab" class="hidden space-y-4">
+        <div id="section-lab" class="space-y-4">
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 text-white shadow-sm">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
@@ -662,31 +676,78 @@
 
         <!-- SECTION 9: MULTI-SPORT STADIUM BUCKET-LIST TRACKER -->
         <div id="section-stadiums" class="hidden"></div>
+        </div> <!-- /#section-thelab -->
+
+        <!-- SECTION 10: MULTI-LEAGUE SPORTS WATCH GUIDE & DAILY WATCH GUIDE -->
+        <div id="section-watchguide" class="hidden space-y-4"></div>
     </main>
+
+    <!-- Mobile Bottom Navigation Dock (Real Sports Style) -->
+    <nav aria-label="Mobile Navigation" class="rs-bottom-nav md:hidden">
+        <div class="grid grid-cols-4 h-16 max-w-lg mx-auto">
+            <button id="mobnav-home" type="button" onclick="switchTab('home')" class="min-h-[44px] flex flex-col items-center justify-center gap-1 text-white font-bold text-[10px] tracking-wide cursor-pointer">
+                <i data-lucide="home" class="w-5 h-5"></i>
+                <span>Home</span>
+            </button>
+            <button id="mobnav-league" type="button" onclick="switchTab('league')" class="min-h-[44px] flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold text-[10px] tracking-wide cursor-pointer">
+                <i data-lucide="trophy" class="w-5 h-5"></i>
+                <span>Leagues</span>
+            </button>
+            <button id="mobnav-watchguide" type="button" onclick="switchTab('watchguide')" class="min-h-[44px] flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold text-[10px] tracking-wide cursor-pointer">
+                <i data-lucide="tv" class="w-5 h-5"></i>
+                <span>Watch</span>
+            </button>
+            <button id="mobnav-thelab" type="button" onclick="switchTab('thelab')" class="min-h-[44px] flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold text-[10px] tracking-wide cursor-pointer">
+                <i data-lucide="flask-conical" class="w-5 h-5"></i>
+                <span>The Lab</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Watch Guide Game Detail Modal -->
+    <div id="watchguide-detail-modal" class="fixed inset-0 bg-slate-950/85 z-50 hidden flex items-end sm:items-center justify-center backdrop-blur-md p-0 sm:p-4" onclick="handleWatchGuideModalBackdrop(event)">
+        <div class="bg-slate-950 text-slate-100 rounded-t-2xl sm:rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-800 flex flex-col max-h-[92vh] overflow-hidden" onclick="event.stopPropagation()">
+            <div class="flex justify-between items-center px-5 py-4 border-b border-slate-800 bg-slate-900/90 shrink-0">
+                <div class="flex items-center space-x-2.5 min-w-0">
+                    <i data-lucide="tv" class="w-5 h-5 text-purple-400 shrink-0"></i>
+                    <h2 id="watchguide-modal-title" class="text-base sm:text-lg font-black text-white tracking-tight truncate">Broadcast Details</h2>
+                </div>
+                <button type="button" onclick="closeWatchGuideModal()" aria-label="Close Broadcast Details" class="text-slate-400 hover:text-white p-2.5 min-w-[44px] min-h-[44px] rounded-lg transition-colors cursor-pointer flex items-center justify-center shrink-0">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="watchguide-modal-content" class="p-4 sm:p-6 overflow-y-auto no-scrollbar space-y-4"></div>
+        </div>
+    </div>
 
 
     <!-- Modular Application Scripts -->
-    <script src="js/firebase-config.js?v=20261028d"></script>
-    <script src="js/state.js?v=20261028d"></script>
-    <script src="js/utils.js?v=20261028d"></script>
-    <script src="js/components.js?v=20261028d"></script>
-    <script src="js/api.js?v=20261028d"></script>
-    <script src="js/season.js?v=20261028d"></script>
-    <script src="js/playoffs.js?v=20261028d"></script>
-    <script src="js/top25.js?v=20261028d"></script>
-    <script src="js/weekly.js?v=20261028d"></script>
-    <script src="js/sportsbook.js?v=20261028d"></script>
-    <script src="js/modals.js?v=20261028d"></script>
-    <script src="js/leaderboard.js?v=20261028d"></script>
-    <script src="js/visualizations.js?v=20261028d"></script>
-    <script src="js/trophies.js?v=20261211a"></script>
-    <script src="js/sickos.js?v=20261211a"></script>
-    <script src="js/rivalries.js?v=20261211b"></script>
-    <script src="js/sandbox.js?v=20261211b"></script>
-    <script src="js/portal.js?v=20261211c"></script>
-    <script src="js/blind_resume.js?v=20261211c"></script>
-    <script src="js/bad_beats.js?v=20261211d"></script>
-    <script src="js/stadiums.js?v=20261211d"></script>
-    <script src="js/app.js?v=20261211d"></script>
+    <script src="js/firebase-config.js?v=20261230b"></script>
+    <script src="js/leagues.js?v=20261230b"></script>
+    <script src="js/state.js?v=20261230b"></script>
+    <script src="js/utils.js?v=20261230b"></script>
+    <script src="js/components.js?v=20261230b"></script>
+    <script src="js/api.js?v=20261230b"></script>
+    <script src="js/season.js?v=20261230b"></script>
+    <script src="js/playoffs.js?v=20261230b"></script>
+    <script src="js/top25.js?v=20261230b"></script>
+    <script src="js/weekly.js?v=20261230b"></script>
+    <script src="js/sportsbook.js?v=20261230b"></script>
+    <script src="js/modals.js?v=20261230b"></script>
+    <script src="js/leaderboard.js?v=20261230b"></script>
+    <script src="js/visualizations.js?v=20261230b"></script>
+    <script src="js/trophies.js?v=20261230b"></script>
+    <script src="js/sickos.js?v=20261230b"></script>
+    <script src="js/rivalries.js?v=20261230b"></script>
+    <script src="js/sandbox.js?v=20261230b"></script>
+    <script src="js/portal.js?v=20261230b"></script>
+    <script src="js/blind_resume.js?v=20261230b"></script>
+    <script src="js/bad_beats.js?v=20261230b"></script>
+    <script src="js/stadiums.js?v=20261230b"></script>
+    <script src="js/watch_guide.js?v=20261230b"></script>
+    <script src="js/league_api.js?v=20261230b"></script>
+    <script src="js/league_hub.js?v=20261230b"></script>
+    <script src="js/home.js?v=20261230b"></script>
+    <script src="js/app.js?v=20261230b"></script>
 </body>
 </html>

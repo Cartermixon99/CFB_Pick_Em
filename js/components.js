@@ -1020,5 +1020,212 @@ function renderSpecialGameBadges(game, options = {}) {
     return badges.slice(0, maxBadges).join('');
 }
 
+// ==========================================
+// REAL SPORTS STYLE REUSABLE UI COMPONENTS
+// ==========================================
+
+function renderRealDateStrip(selectedDate, onChangeFnName = 'changeHomeDate', options = {}) {
+    const tz = (typeof getActiveWatchGuideTimeZone === 'function')
+        ? getActiveWatchGuideTimeZone()
+        : ((typeof Intl !== 'undefined' && Intl.DateTimeFormat().resolvedOptions().timeZone) || 'America/New_York');
+    const todayStr = (typeof formatDateInTimeZone === 'function')
+        ? formatDateInTimeZone(new Date(), tz)
+        : new Date().toISOString().slice(0, 10);
+    const active = selectedDate || todayStr;
+
+    const shift = (base, delta) => {
+        if (typeof shiftDateString === 'function') return shiftDateString(base, delta);
+        const [y, m, d] = base.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d + delta, 12, 0, 0));
+        return dt.toISOString().slice(0, 10);
+    };
+
+    const days = [-1, 0, 1].map(delta => {
+        const ds = shift(todayStr, delta);
+        const [y, m, d] = ds.split('-').map(Number);
+        const dt = new Date(Date.UTC(y, m - 1, d, 12, 0, 0));
+        const label = delta === -1 ? 'Yesterday' : delta === 0 ? 'Today' : 'Tomorrow';
+        const sub = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+        return { ds, label, sub };
+    });
+
+    const showRefresh = options.showRefresh !== false;
+    const isLoading = Boolean(options.loading);
+    const refreshFn = options.refreshFnName || `${onChangeFnName}('refresh')`;
+
+    return `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                <button type="button" onclick="${onChangeFnName}(-1)" aria-label="Previous day"
+                    class="min-h-[40px] min-w-[36px] px-2 rounded-full rs-chip flex items-center justify-center cursor-pointer shrink-0">
+                    <i data-lucide="chevron-left" class="w-4 h-4"></i>
+                </button>
+                ${days.map(item => `
+                    <button type="button" onclick="${onChangeFnName}('${item.ds}')"
+                        class="min-h-[40px] px-3 rounded-full text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 ${active === item.ds ? 'rs-chip-active' : 'rs-chip'}">
+                        <span>${item.label}</span>
+                        <span class="text-[10px] ${active === item.ds ? 'text-slate-600' : 'text-slate-500'} font-semibold">${item.sub}</span>
+                    </button>
+                `).join('')}
+                <button type="button" onclick="${onChangeFnName}(1)" aria-label="Next day"
+                    class="min-h-[40px] min-w-[36px] px-2 rounded-full rs-chip flex items-center justify-center cursor-pointer shrink-0">
+                    <i data-lucide="chevron-right" class="w-4 h-4"></i>
+                </button>
+                <input type="date" value="${highlightEscape(active)}" aria-label="Pick date"
+                    onchange="${onChangeFnName}(this.value)"
+                    class="min-h-[40px] px-2.5 rounded-full bg-[#141418] border border-white/[0.08] text-slate-200 text-xs font-bold focus:outline-none focus:border-purple-500 cursor-pointer shrink-0"
+                    style="color-scheme: dark;">
+            </div>
+            ${showRefresh ? `
+                <button type="button" onclick="${refreshFn}"
+                    class="min-h-[40px] px-3 rounded-full rs-chip text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5 ${isLoading ? 'animate-spin text-purple-400' : ''}"></i>
+                    <span>Refresh</span>
+                </button>
+            ` : ''}
+        </div>
+    `;
+}
+
+function renderRealScoreCard(event, opts = {}) {
+    if (!event) return '';
+    const leagueCfg = (typeof getLeagueConfig === 'function') ? getLeagueConfig(event.league) : { id: event.league, shortName: event.league, sportType: 'football', badgeClass: 'bg-slate-800 text-slate-300 border-slate-700', accentColor: '#7C3AED' };
+    const tz = (typeof getActiveWatchGuideTimeZone === 'function') ? getActiveWatchGuideTimeZone() : 'America/New_York';
+    const isLive = event.statusState === 'in';
+    const isFinal = event.statusState === 'post' || event.isCompleted;
+    const isFav = Boolean(opts.isFavorite);
+    const favTeams = opts.favTeams || [];
+
+    const awayScore = event.away?.score !== undefined && event.away?.score !== '' && event.away?.score !== null ? Number(event.away.score) : (event.awayScore !== undefined ? Number(event.awayScore) : null);
+    const homeScore = event.home?.score !== undefined && event.home?.score !== '' && event.home?.score !== null ? Number(event.home.score) : (event.homeScore !== undefined ? Number(event.homeScore) : null);
+    const hasScores = (isLive || isFinal) && Number.isFinite(awayScore) && Number.isFinite(homeScore);
+
+    const awayWon = isFinal && (event.away?.winner || (hasScores && awayScore > homeScore));
+    const homeWon = isFinal && (event.home?.winner || (hasScores && homeScore > awayScore));
+
+    const startTimeText = event.startMs
+        ? ((typeof formatTimeShortInZone === 'function') ? formatTimeShortInZone(event.startMs, tz) : new Date(event.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
+        : '';
+
+    const statusLabel = isLive
+        ? ((typeof formatPeriodLabel === 'function')
+            ? formatPeriodLabel(leagueCfg.sportType, event.period, event.clock, event.statusDetail, 'in')
+            : (event.statusDetail || 'LIVE'))
+        : isFinal
+            ? ((typeof formatPeriodLabel === 'function')
+                ? formatPeriodLabel(leagueCfg.sportType, event.period, event.clock, event.statusDetail, 'post')
+                : 'FINAL')
+            : (startTimeText || event.statusDetail || 'TBD');
+
+    const channels = Array.isArray(event.channels) ? event.channels : [];
+    const primaryChannel = channels[0] || '';
+
+    const awayName = event.away?.shortName || event.away?.name || 'Away';
+    const homeName = event.home?.shortName || event.home?.name || 'Home';
+    const awayRank = event.away?.rank ? `<span class="text-[10px] font-black text-amber-400 mr-1">${event.away.rank}</span>` : '';
+    const homeRank = event.home?.rank ? `<span class="text-[10px] font-black text-amber-400 mr-1">${event.home.rank}</span>` : '';
+    const awayRec = event.away?.record ? `<span class="text-[10px] text-slate-500 font-semibold ml-1 truncate">${highlightEscape(event.away.record)}</span>` : '';
+    const homeRec = event.home?.record ? `<span class="text-[10px] text-slate-500 font-semibold ml-1 truncate">${highlightEscape(event.home.record)}</span>` : '';
+
+    const awayIsFav = favTeams.some(t => t === event.away?.name || t === event.away?.shortName);
+    const homeIsFav = favTeams.some(t => t === event.home?.name || t === event.home?.shortName);
+
+    const awayLogo = event.away?.logo
+        ? `<img src="${highlightEscape(event.away.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+        : `<span class="w-5 h-5 rounded-full bg-slate-800 text-[9px] font-black text-slate-300 flex items-center justify-center">${highlightEscape(String(event.away?.abbr || awayName).slice(0, 3))}</span>`;
+    const homeLogo = event.home?.logo
+        ? `<img src="${highlightEscape(event.home.logo)}" alt="" loading="lazy" onerror="this.style.visibility='hidden'">`
+        : `<span class="w-5 h-5 rounded-full bg-slate-800 text-[9px] font-black text-slate-300 flex items-center justify-center">${highlightEscape(String(event.home?.abbr || homeName).slice(0, 3))}</span>`;
+
+    const cardClasses = [
+        'rs-card p-3 cursor-pointer flex flex-col justify-between gap-2 text-left w-full',
+        isLive ? 'rs-card-live' : '',
+        isFav ? 'rs-card-fav' : '',
+    ].filter(Boolean).join(' ');
+
+    const oddsBits = [];
+    if (event.oddsDetails) oddsBits.push(highlightEscape(event.oddsDetails));
+    else if (event.spread !== null && event.spread !== undefined && Number.isFinite(Number(event.spread))) {
+        const sp = Number(event.spread);
+        oddsBits.push(`${event.home?.abbr || 'HM'} ${sp > 0 ? '+' : ''}${sp}`);
+    }
+    if (event.overUnder !== null && event.overUnder !== undefined && Number.isFinite(Number(event.overUnder))) {
+        oddsBits.push(`O/U ${Number(event.overUnder)}`);
+    }
+
+    const safeLeague = highlightEscape(event.league || 'CFB');
+    const safeEventId = highlightEscape(event.eventId || event.gameId || '');
+    const safeJsTitle = String(`${awayName} vs ${homeName}`).replace(/\\/g, '\\\\').replace(/'/g, '').replace(/"/g, '').replace(/\r?\n/g, ' ');
+    const clickExpr = opts.onClick || `openMultiSportGameModal('${safeLeague}', '${safeEventId}', '${highlightEscape(safeJsTitle)}')`;
+
+    const showLeaguePill = opts.showLeaguePill !== false;
+    const footerPickHtml = opts.pickBadgeHtml || '';
+
+    return `
+        <button type="button" onclick="${clickExpr}" class="${cardClasses}">
+            <!-- Top status bar -->
+            <div class="flex items-center justify-between gap-2 text-[10px] leading-none">
+                <div class="flex items-center gap-1.5 min-w-0">
+                    ${isLive ? '<span class="rs-live-dot"></span>' : ''}
+                    <span class="font-black uppercase tracking-wider truncate ${isLive ? 'text-emerald-400' : isFinal ? 'text-slate-400' : 'text-slate-300'}">${highlightEscape(statusLabel)}</span>
+                    ${showLeaguePill ? `<span class="px-1.5 py-0.5 rounded font-black text-[9px] uppercase tracking-wider border ${leagueCfg.badgeClass || 'bg-slate-800 text-slate-300 border-slate-700'} shrink-0">${highlightEscape(leagueCfg.shortName || event.league)}</span>` : ''}
+                    ${isFav ? '<i data-lucide="star" class="w-3 h-3 text-amber-400 fill-amber-400 shrink-0"></i>' : ''}
+                </div>
+                ${primaryChannel ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] border border-white/[0.08] text-[9px] font-bold text-slate-200 truncate max-w-[92px] shrink-0">${highlightEscape(primaryChannel)}</span>` : ''}
+            </div>
+
+            <!-- Two-row Team Score Layout -->
+            <div class="space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="rs-logo-box">${awayLogo}</span>
+                        <div class="flex items-baseline min-w-0 truncate">
+                            ${awayRank}
+                            <span class="text-sm font-extrabold truncate ${homeWon ? 'text-slate-500' : awayIsFav ? 'text-amber-200' : 'text-white'}">${highlightEscape(awayName)}</span>
+                            ${awayRec}
+                        </div>
+                    </div>
+                    <span class="rs-score-num text-base font-black shrink-0 ${hasScores ? (homeWon ? 'text-slate-500' : 'text-white') : 'text-slate-600'}">${hasScores ? awayScore : ''}</span>
+                </div>
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 min-w-0">
+                        <span class="rs-logo-box">${homeLogo}</span>
+                        <div class="flex items-baseline min-w-0 truncate">
+                            ${homeRank}
+                            <span class="text-sm font-extrabold truncate ${awayWon ? 'text-slate-500' : homeIsFav ? 'text-amber-200' : 'text-white'}">${highlightEscape(homeName)}</span>
+                            ${homeRec}
+                        </div>
+                    </div>
+                    <span class="rs-score-num text-base font-black shrink-0 ${hasScores ? (awayWon ? 'text-slate-500' : 'text-white') : 'text-slate-600'}">${hasScores ? homeScore : ''}</span>
+                </div>
+            </div>
+
+            <!-- Micro Footer -->
+            ${(oddsBits.length || footerPickHtml || event.isPlayoff) ? `
+                <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06] text-[10px]">
+                    <div class="flex items-center gap-1.5 min-w-0 truncate text-slate-400 font-semibold font-mono">
+                        ${event.isPlayoff ? '<span class="px-1 py-0.2 rounded bg-purple-500/20 text-purple-300 font-sans font-black uppercase text-[9px] shrink-0">PLAYOFF</span>' : ''}
+                        <span class="truncate">${oddsBits.join(' • ')}</span>
+                    </div>
+                    ${footerPickHtml}
+                </div>
+            ` : ''}
+        </button>
+    `;
+}
+
+function renderRealEmptyState(title, subtitle, icon = 'tv', ctaHtml = '') {
+    return `
+        <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-6 sm:p-8 text-center flex flex-col items-center justify-center gap-2">
+            <div class="w-11 h-11 rounded-2xl bg-white/[0.05] border border-white/[0.08] flex items-center justify-center text-slate-400 mb-1">
+                <i data-lucide="${highlightEscape(icon)}" class="w-5 h-5"></i>
+            </div>
+            <h3 class="text-sm sm:text-base font-black text-white">${highlightEscape(title)}</h3>
+            <p class="text-xs text-slate-400 max-w-md">${highlightEscape(subtitle)}</p>
+            ${ctaHtml ? `<div class="mt-2">${ctaHtml}</div>` : ''}
+        </div>
+    `;
+}
+
 
 

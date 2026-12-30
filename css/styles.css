@@ -1,5 +1,5 @@
 :root {
-    color-scheme: light !important;
+    color-scheme: dark;
     --win-color: #4DFFBC;
     --win-text: #059669;
     --loss-color: #FF4D4D;
@@ -7,9 +7,26 @@
     --brand-blue: #2563EB;
     --brand-purple: #7C3AED;
     --brand-purple-hover: #6D28D9;
+    /* Real Sports inspired dark palette */
+    --rs-bg: #000000;
+    --rs-bg-elevated: #09090b;
+    --rs-surface: #121215;
+    --rs-surface-hover: #1a1a1f;
+    --rs-surface-active: #202027;
+    --rs-border: rgba(255, 255, 255, 0.08);
+    --rs-border-strong: rgba(255, 255, 255, 0.14);
+    --rs-text: #f8fafc;
+    --rs-text-muted: #94a3b8;
+    --rs-text-dim: #64748b;
+    --rs-live: #22c55e;
+    --rs-live-glow: rgba(34, 197, 94, 0.45);
+    --rs-fav: #f59e0b;
+    --rs-fav-glow: rgba(245, 158, 11, 0.3);
 }
 html, body {
-    color-scheme: light !important;
+    color-scheme: dark;
+    background-color: #000000;
+    color: #f8fafc;
 }
 .special-game-badge, [data-badge] {
     color-scheme: light !important;
@@ -150,4 +167,303 @@ button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible
 }
 .cfp-stem-right.cfp-active-line {
     border-color: #8b5cf6;
+}
+
+/* ==========================================
+   WATCH GUIDE: CHANNEL x 24H TV GRID
+   ========================================== */
+.wg-grid-scroll {
+    overflow: auto;
+    max-height: 72vh;
+    max-width: 100%;
+    scrollbar-width: thin;
+    scrollbar-color: #475569 #0f172a;
+    -webkit-overflow-scrolling: touch;
+}
+.wg-grid-canvas {
+    width: max-content;
+    min-width: 100%;
+}
+.wg-hour-width {
+    --wg-ch-w: 152px;
+    --wg-hr-w: 132px;
+    --wg-total-w: calc(var(--wg-hr-w) * 24);
+}
+@media (max-width: 640px) {
+    .wg-hour-width {
+        --wg-ch-w: 98px;
+        --wg-hr-w: 112px;
+    }
+}
+.wg-sticky-corner {
+    position: sticky;
+    left: 0;
+    top: 0;
+    z-index: 35;
+    width: var(--wg-ch-w);
+    min-width: var(--wg-ch-w);
+}
+.wg-sticky-header {
+    position: sticky;
+    top: 0;
+    z-index: 25;
+}
+.wg-sticky-channel {
+    position: sticky;
+    left: 0;
+    z-index: 20;
+    width: var(--wg-ch-w);
+    min-width: var(--wg-ch-w);
+}
+.wg-timeline-tracks {
+    width: var(--wg-total-w);
+    min-width: var(--wg-total-w);
+    background-image: repeating-linear-gradient(
+        to right,
+        rgba(51, 65, 85, 0.45) 0px,
+        rgba(51, 65, 85, 0.45) 1px,
+        transparent 1px,
+        transparent var(--wg-hr-w)
+    );
+}
+.wg-lane-row {
+    position: relative;
+    height: 54px;
+    border-bottom: 1px solid rgba(30, 41, 59, 0.75);
+}
+.wg-lane-row:last-child {
+    border-bottom: none;
+}
+.wg-game-block {
+    position: absolute;
+    top: 4px;
+    bottom: 4px;
+    border-radius: 0.625rem;
+    padding: 4px 7px;
+    overflow: hidden;
+    cursor: pointer;
+    transition: transform 0.12s ease, box-shadow 0.12s ease, z-index 0.12s ease;
+}
+.wg-game-block:hover {
+    z-index: 15;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px -2px rgba(0, 0, 0, 0.55);
+}
+.wg-fav-block {
+    box-shadow: 0 0 0 1.5px #f59e0b, 0 0 12px rgba(245, 158, 11, 0.35);
+}
+.wg-now-line {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, #f43f5e, #a855f7);
+    z-index: 18;
+    pointer-events: none;
+    box-shadow: 0 0 8px rgba(244, 63, 94, 0.75);
+}
+.wg-quad-square {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    border-radius: 1rem;
+    overflow: hidden;
+    border: 1.5px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 10px 24px -6px rgba(0, 0, 0, 0.6);
+    transition: transform 0.15s ease, box-shadow 0.15s ease, border-color 0.15s ease;
+}
+.wg-quad-square:hover {
+    transform: translateY(-2px);
+    border-color: rgba(255, 255, 255, 0.55);
+    box-shadow: 0 16px 30px -6px rgba(0, 0, 0, 0.75);
+}
+.wg-quad-half-top {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 0, 100% 0, 0 100%);
+}
+.wg-quad-half-bottom {
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+}
+.wg-quad-empty-square {
+    aspect-ratio: 1 / 1;
+    width: 100%;
+    border-radius: 1rem;
+    border: 1.5px dashed rgba(51, 65, 85, 0.75);
+    background: rgba(2, 6, 23, 0.35);
+}
+
+/* ==========================================
+   REAL SPORTS INSPIRED DARK UI SYSTEM
+   ========================================== */
+.rs-shell {
+    background: var(--rs-bg);
+    color: var(--rs-text);
+}
+.rs-dashboard-canvas {
+    background-color: #09090b;
+    border-color: rgba(255, 255, 255, 0.08);
+}
+@media (max-width: 640px) {
+    .dashboard-shell {
+        background-color: #000000 !important;
+        padding-bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px)) !important;
+    }
+}
+.rs-card {
+    background: var(--rs-surface);
+    border: 1px solid var(--rs-border);
+    border-radius: 1rem;
+    transition: background-color 0.14s ease, border-color 0.14s ease, transform 0.12s ease, box-shadow 0.14s ease;
+}
+.rs-card:hover {
+    background: var(--rs-surface-hover);
+    border-color: var(--rs-border-strong);
+}
+.rs-card:active {
+    transform: scale(0.985);
+}
+.rs-card-live {
+    border-color: rgba(34, 197, 94, 0.32);
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.1), 0 8px 24px -12px rgba(34, 197, 94, 0.28);
+}
+.rs-card-fav {
+    border-color: rgba(245, 158, 11, 0.42);
+    background: linear-gradient(180deg, rgba(245, 158, 11, 0.08) 0%, #121215 48%);
+    box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.12), 0 8px 24px -14px rgba(245, 158, 11, 0.45);
+}
+.rs-card-fav.rs-card-live {
+    border-color: rgba(245, 158, 11, 0.55);
+    box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.25), 0 10px 26px -12px rgba(245, 158, 11, 0.45);
+}
+.rs-score-num {
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.025em;
+}
+@keyframes rsLivePulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.45; transform: scale(0.82); }
+}
+.rs-live-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background: var(--rs-live);
+    box-shadow: 0 0 8px var(--rs-live-glow);
+    animation: rsLivePulse 1.5s ease-in-out infinite;
+    display: inline-block;
+    flex-shrink: 0;
+}
+.rs-rail {
+    display: flex;
+    gap: 0.75rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 0.25rem;
+}
+.rs-rail > * {
+    scroll-snap-align: start;
+    flex: 0 0 268px;
+}
+@media (min-width: 640px) {
+    .rs-rail > * {
+        flex: 0 0 284px;
+    }
+}
+.rs-chip {
+    background: #141418;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    color: #cbd5e1;
+    transition: all 0.14s ease;
+}
+.rs-chip:hover {
+    background: #1e1e24;
+    color: #ffffff;
+    border-color: rgba(255, 255, 255, 0.16);
+}
+.rs-chip-active {
+    background: #ffffff;
+    color: #09090b;
+    border-color: #ffffff;
+    font-weight: 800;
+}
+.rs-chip-active:hover {
+    background: #f1f5f9;
+    color: #09090b;
+}
+.rs-pill-purple {
+    background: #7C3AED;
+    color: #ffffff;
+    border-color: #7C3AED;
+}
+.rs-bottom-nav {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 45;
+    background: rgba(9, 9, 11, 0.94);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+/* Ensure legacy light-mode tables/cards inside CFB/NFL keep sharp readable text */
+#section-legacy-wrapper .bg-white,
+#section-legacy-wrapper .bg-slate-50 {
+    color: #0f172a;
+}
+#section-legacy-wrapper select,
+#section-legacy-wrapper input {
+    color-scheme: light;
+}
+#section-legacy-wrapper .bg-slate-900 select,
+#section-legacy-wrapper .bg-slate-900 input,
+#section-legacy-wrapper .bg-slate-950 select,
+#section-legacy-wrapper .bg-slate-950 input {
+    color-scheme: dark;
+}
+#section-legacy-wrapper h3.text-slate-900,
+#section-legacy-wrapper h3.text-slate-800,
+#section-legacy-wrapper h2.text-slate-900 {
+    color: #f1f5f9;
+}
+#section-legacy-wrapper p.text-slate-500 {
+    color: #94a3b8;
+}
+#section-legacy-wrapper .bg-white h2,
+#section-legacy-wrapper .bg-white h3,
+#section-legacy-wrapper .bg-white h4,
+#section-legacy-wrapper .bg-white p.text-slate-800,
+#section-legacy-wrapper .bg-white p.text-slate-700,
+#section-legacy-wrapper .bg-white p.text-slate-600 {
+    color: #1e293b;
+}
+#section-legacy-wrapper .bg-white p.text-slate-500 {
+    color: #64748b;
+}
+#section-legacy-wrapper .border-b.border-slate-200 {
+    border-color: rgba(255, 255, 255, 0.12);
+}
+#section-legacy-wrapper .bg-white .border-slate-200,
+#section-legacy-wrapper .bg-slate-50.border-slate-200 {
+    border-color: #e2e8f0;
+}
+/* Compact readable logo backdrop on dark cards */
+.rs-logo-box {
+    width: 24px;
+    height: 24px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+.rs-logo-box img {
+    width: 24px;
+    height: 24px;
+    object-fit: contain;
+    filter: drop-shadow(0 0 2px rgba(255, 255, 255, 0.35));
 }

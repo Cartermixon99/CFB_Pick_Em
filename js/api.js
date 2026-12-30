@@ -557,39 +557,151 @@
             switchSubTabGroup('chaos', subId, ['sickos', 'badbeats'], (id) => handlers[id]?.());
         }
 
-        function switchTab(tabId) {
-            ['preseason', 'weekly', 'bonus', 'playoffs', 'leaderboard', 'results', 'highlights', 'top25', 'lab', 'chaos', 'stadiums'].forEach(t => {
-                const el = document.getElementById(`section-${t}`);
-                if(el) el.classList.add('hidden');
-                const navEl = document.getElementById(`nav-${t}`);
-                if(navEl) navEl.className = "px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/80";
+        function openWatchGuidePrefs() {
+            if (typeof setWatchGuideSubTab === 'function') setWatchGuideSubTab('prefs', true);
+            switchTab('watchguide');
+        }
+
+        function updateTopNavActive(topTab) {
+            activeTopTab = topTab;
+            ['home', 'league', 'watchguide', 'thelab'].forEach(t => {
+                const dBtn = document.getElementById(`topnav-${t}`);
+                if (dBtn) {
+                    dBtn.className = t === topTab
+                        ? 'px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 bg-white text-black shadow-sm'
+                        : 'px-3.5 py-1.5 rounded-full font-bold text-xs transition-all cursor-pointer flex items-center gap-1.5 text-slate-300 hover:text-white hover:bg-white/[0.06]';
+                }
+                const mBtn = document.getElementById(`mobnav-${t}`);
+                if (mBtn) {
+                    mBtn.className = t === topTab
+                        ? 'min-h-[44px] flex flex-col items-center justify-center gap-1 text-white font-bold text-[10px] tracking-wide cursor-pointer'
+                        : 'min-h-[44px] flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold text-[10px] tracking-wide cursor-pointer';
+                }
             });
-            const activeEl = document.getElementById(`section-${tabId}`);
-            if(activeEl) activeEl.classList.remove('hidden');
-            const activeNav = document.getElementById(`nav-${tabId}`);
-            if(activeNav) {
-                activeNav.className = "px-3.5 py-2 rounded-full font-bold text-xs sm:text-sm transition-all whitespace-nowrap flex items-center gap-1.5 cursor-pointer bg-purple-600 text-white shadow-sm";
-                try {
-                    activeNav.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-                } catch(e) {}
+        }
+
+        function switchTheLabTab(subId) {
+            const valid = ['cfblab', 'chaos', 'stadiums'].includes(subId) ? subId : 'cfblab';
+            activeTheLabSubTab = valid;
+            const secLab = document.getElementById('section-lab');
+            const secChaos = document.getElementById('section-chaos');
+            const secStad = document.getElementById('section-stadiums');
+            if (secLab) secLab.classList.toggle('hidden', valid !== 'cfblab');
+            if (secChaos) secChaos.classList.toggle('hidden', valid !== 'chaos');
+            if (secStad) secStad.classList.toggle('hidden', valid !== 'stadiums');
+
+            ['cfblab', 'chaos', 'stadiums'].forEach(id => {
+                const btn = document.getElementById(`thelab-subnav-${id}`);
+                if (btn) {
+                    btn.className = id === valid
+                        ? 'min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-bold text-xs transition-all whitespace-nowrap bg-white text-black shadow-sm cursor-pointer'
+                        : 'min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-bold text-xs transition-all whitespace-nowrap bg-[#1a1a1f] text-slate-300 hover:text-white border border-white/[0.08] cursor-pointer';
+                }
+            });
+
+            if (valid === 'cfblab') switchLabTab(activeLabSubTab);
+            if (valid === 'chaos') switchChaosTab(activeChaosSubTab);
+            if (valid === 'stadiums') {
+                if (typeof renderStadiumsView === 'function') renderStadiumsView();
+                setTimeout(() => {
+                    if (typeof stadiumMapInstance !== 'undefined' && stadiumMapInstance && typeof stadiumMapInstance.invalidateSize === 'function') {
+                        stadiumMapInstance.invalidateSize();
+                    }
+                }, 150);
             }
-            
-            if (tabId === 'results') calculateAccuracy();
-            if (tabId === 'leaderboard') renderLeaderboard();
-            if (tabId === 'weekly') renderWeeklySchedule();
-            if (tabId === 'bonus') renderBonusSchedule();
-            if (tabId === 'playoffs' && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
-            if (tabId === 'highlights') renderHighlights();
-            if (tabId === 'preseason') switchPreseasonTab(activePreseasonSubTab);
-            if (tabId === 'lab') switchLabTab(activeLabSubTab);
-            if (tabId === 'chaos') switchChaosTab(activeChaosSubTab);
-            if (tabId === 'stadiums' && typeof renderStadiumsView === 'function') renderStadiumsView();
-            if (tabId === 'top25') {
-                top25ViewedWeek = getTop25CurrentWeek();
-                top25DraftWeek = 0;
-                const top25Select = document.getElementById('top25-week-select');
-                if (top25Select) top25Select.value = top25ViewedWeek;
-                renderTop25();
+            renderIcons();
+        }
+
+        function showOnlyTopSection(topId) {
+            ['home', 'league-hub', 'watchguide', 'thelab'].forEach(id => {
+                const el = document.getElementById(`section-${id}`);
+                if (el) el.classList.toggle('hidden', id !== topId);
+            });
+        }
+
+        function switchTab(tabId, options = {}) {
+            const raw = String(tabId || 'home').toLowerCase();
+
+            // 1. Direct Home
+            if (raw === 'home') {
+                showOnlyTopSection('home');
+                updateTopNavActive('home');
+                if (typeof renderHomeView === 'function') renderHomeView();
+                renderIcons();
+                return;
+            }
+
+            // 2. Full-screen Watch Guide (requires sign-in)
+            if (raw === 'watchguide') {
+                if (typeof currentUser === 'undefined' || !currentUser) {
+                    if (typeof promptLoginForTab === 'function') promptLoginForTab('watchguide', options);
+                    else if (typeof openLoginModal === 'function') openLoginModal();
+                    return;
+                }
+                showOnlyTopSection('watchguide');
+                updateTopNavActive('watchguide');
+                if (typeof renderWatchGuideView === 'function') renderWatchGuideView();
+                renderIcons();
+                return;
+            }
+
+            // 3. Unified "The Lab" (CFB Lab + Chaos & Beats + Stadiums)
+            if (raw === 'thelab' || raw === 'lab' || raw === 'chaos' || raw === 'stadiums') {
+                showOnlyTopSection('thelab');
+                updateTopNavActive('thelab');
+                const sub = options.sub || (raw === 'chaos' ? 'chaos' : raw === 'stadiums' ? 'stadiums' : raw === 'lab' ? 'cfblab' : activeTheLabSubTab);
+                switchTheLabTab(sub);
+                renderIcons();
+                return;
+            }
+
+            // 4. League Shorthands or Legacy Pick'em Sub-tabs -> League Hub (requires sign-in)
+            if (typeof currentUser === 'undefined' || !currentUser) {
+                if (typeof promptLoginForTab === 'function') promptLoginForTab(tabId, options);
+                else if (typeof openLoginModal === 'function') openLoginModal();
+                return;
+            }
+            const leagueShorts = ['cfb', 'nfl', 'cbb', 'cbase', 'nba', 'nhl'];
+            const legacySubMap = {
+                weekly: 'picks',
+                picks: 'picks',
+                bonus: 'bonus',
+                playoffs: 'playoffs',
+                top25: 'rankings',
+                rankings: 'rankings',
+                leaderboard: 'leaderboard',
+                highlights: 'highlights',
+                results: 'results',
+                preseason: 'season',
+                season: 'season',
+            };
+
+            let targetLeague = (options.sport || currentSport || 'CFB').toUpperCase();
+            let targetSub = options.sub || activeLeagueSubTab || 'picks';
+
+            if (leagueShorts.includes(raw)) {
+                targetLeague = raw.toUpperCase();
+                targetSub = options.sub || activeLeagueSubTab || 'picks';
+            } else if (raw === 'league') {
+                targetLeague = (options.sport || currentSport || 'CFB').toUpperCase();
+                targetSub = options.sub || activeLeagueSubTab || 'picks';
+            } else if (legacySubMap[raw]) {
+                targetSub = legacySubMap[raw];
+            }
+
+            showOnlyTopSection('league-hub');
+            updateTopNavActive('league');
+
+            if (typeof openLeagueHub === 'function') {
+                openLeagueHub(targetLeague, targetSub);
+            } else {
+                // Fallback safety for legacy sections if league_hub.js didn't load
+                const legacyWrap = document.getElementById('section-legacy-wrapper');
+                if (legacyWrap) legacyWrap.classList.remove('hidden');
+                ['preseason', 'weekly', 'bonus', 'playoffs', 'leaderboard', 'results', 'highlights', 'top25'].forEach(t => {
+                    const el = document.getElementById(`section-${t}`);
+                    if (el) el.classList.toggle('hidden', t !== raw);
+                });
             }
             renderIcons();
         }

@@ -292,33 +292,47 @@
 
         // --- TOGGLE LOGIC ---
         function setSport(sport) {
-            currentSport = sport;
+            const normSport = String(sport || 'CFB').toUpperCase();
+            currentSport = normSport;
+            const cfg = (typeof getLeagueConfig === 'function') ? getLeagueConfig(normSport) : { id: normSport, icon: normSport === 'CFB' ? 'trophy' : 'shield', hasLegacyEngine: (normSport === 'CFB' || normSport === 'NFL') };
+
+            // Update legacy header toggles if still present
             const btnCfb = document.getElementById('toggle-cfb');
             const btnNfl = document.getElementById('toggle-nfl');
-            if(btnCfb) btnCfb.className = sport === 'CFB' ? "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all bg-purple-600 text-white rounded shadow-sm flex items-center gap-1.5 cursor-pointer" : "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all text-slate-400 hover:text-white rounded flex items-center gap-1.5 cursor-pointer";
-            if(btnNfl) btnNfl.className = sport === 'NFL' ? "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all bg-purple-600 text-white rounded shadow-sm flex items-center gap-1.5 cursor-pointer" : "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all text-slate-400 hover:text-white rounded flex items-center gap-1.5 cursor-pointer";
+            if(btnCfb) btnCfb.className = normSport === 'CFB' ? "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all bg-purple-600 text-white rounded shadow-sm flex items-center gap-1.5 cursor-pointer" : "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all text-slate-400 hover:text-white rounded flex items-center gap-1.5 cursor-pointer";
+            if(btnNfl) btnNfl.className = normSport === 'NFL' ? "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all bg-purple-600 text-white rounded shadow-sm flex items-center gap-1.5 cursor-pointer" : "px-2.5 sm:px-3 py-1 font-black uppercase text-xs transition-all text-slate-400 hover:text-white rounded flex items-center gap-1.5 cursor-pointer";
+
             const brandIcon = document.getElementById('header-brand-icon');
-            if(brandIcon) {
-                brandIcon.setAttribute('data-lucide', sport === 'CFB' ? 'trophy' : 'shield');
+            if(brandIcon && cfg.icon) {
+                brandIcon.setAttribute('data-lucide', cfg.icon);
             }
+
+            // Update League Hub pill strip if rendered
+            if (typeof syncLeagueHubHeader === 'function') syncLeagueHubHeader(normSport);
+
+            if (!cfg.hasLegacyEngine && normSport !== 'CFB' && normSport !== 'NFL') {
+                renderIcons();
+                return;
+            }
+
             const navPicks = document.getElementById('nav-picks');
-            if(navPicks) navPicks.innerText = sport === 'CFB' ? "Preseason Picks" : "Season Picks";
+            if(navPicks) navPicks.innerText = normSport === 'CFB' ? "Preseason Picks" : "Season Picks";
             
             const progLabel = document.getElementById('progress-label');
-            if(progLabel) progLabel.innerText = sport === 'CFB' ? "Preseason Progress" : "Season Progress";
+            if(progLabel) progLabel.innerText = normSport === 'CFB' ? "Preseason Progress" : "Season Progress";
             
-            const lockoutText = sport === 'CFB' ? "CFB preseason and playoff picks lock at 12:00 PM ET on September 5, 2026" : "NFL preseason and playoff picks lock at 12:00 PM ET on September 13, 2026";
+            const lockoutText = normSport === 'CFB' ? "CFB preseason and playoff picks lock at 12:00 PM ET on September 5, 2026" : "NFL preseason and playoff picks lock at 12:00 PM ET on September 13, 2026";
             const lockoutEl = document.getElementById('lockout-text');
             if(lockoutEl) lockoutEl.innerText = lockoutText;
 
             const cfbElements = document.querySelectorAll('.cfb-only-stats');
-            cfbElements.forEach(el => sport === 'CFB' ? el.classList.remove('hidden') : el.classList.add('hidden'));
+            cfbElements.forEach(el => normSport === 'CFB' ? el.classList.remove('hidden') : el.classList.add('hidden'));
             
             const chalkBtn = document.getElementById('macro-chalk');
             const homeBtn = document.getElementById('macro-home');
             const fdBlock = document.getElementById('fanduel-block');
             
-            if (sport === 'NFL') {
+            if (normSport === 'NFL') {
                 if(chalkBtn) chalkBtn.classList.add('hidden');
                 if(homeBtn) homeBtn.className = "text-xs bg-slate-800 hover:bg-slate-700 text-white font-bold py-2 px-4 rounded-md shadow transition-colors w-full flex items-center justify-center";
                 if(fdBlock) fdBlock.classList.remove('border-l', 'border-slate-700', 'pl-5');
@@ -330,7 +344,7 @@
 
             const confSelect = document.getElementById('conference-select');
             if (confSelect) {
-                if (sport === 'NFL') {
+                if (normSport === 'NFL') {
                     confSelect.innerHTML = '<option value="NFL">NFL</option>';
                 } else {
                     confSelect.innerHTML = '<option value="SEC">SEC</option><option value="Big Ten">Big Ten</option><option value="Big 12">Big 12</option><option value="ACC">ACC</option>';
@@ -341,17 +355,24 @@
             determineCurrentWeek();
             loadTeams();
             
-            if (!document.getElementById('section-weekly').classList.contains('hidden')) renderWeeklySchedule();
-            if (!document.getElementById('section-bonus').classList.contains('hidden')) renderBonusSchedule();
+            const weeklySec = document.getElementById('section-weekly');
+            if (weeklySec && !weeklySec.classList.contains('hidden')) renderWeeklySchedule();
+            const bonusSec = document.getElementById('section-bonus');
+            if (bonusSec && !bonusSec.classList.contains('hidden')) renderBonusSchedule();
             const livePlayoffsSec = document.getElementById('section-playoffs');
             if (livePlayoffsSec && !livePlayoffsSec.classList.contains('hidden') && typeof renderLivePlayoffs === 'function') renderLivePlayoffs();
             const preseasonPlayoffsSec = document.getElementById('section-preseason-playoffs');
             if (preseasonPlayoffsSec && !preseasonPlayoffsSec.classList.contains('hidden')) renderPlayoffs();
-            if (!document.getElementById('section-leaderboard').classList.contains('hidden')) renderLeaderboard();
-            if (!document.getElementById('section-results').classList.contains('hidden')) calculateAccuracy();
-            if (!document.getElementById('section-variance').classList.contains('hidden')) renderVariance();
-            if (!document.getElementById('section-highlights').classList.contains('hidden')) renderHighlights();
-            if (sport === 'CFB' && !document.getElementById('section-top25').classList.contains('hidden')) renderTop25();
+            const lbSec = document.getElementById('section-leaderboard');
+            if (lbSec && !lbSec.classList.contains('hidden')) renderLeaderboard();
+            const resSec = document.getElementById('section-results');
+            if (resSec && !resSec.classList.contains('hidden')) calculateAccuracy();
+            const varSec = document.getElementById('section-variance');
+            if (varSec && !varSec.classList.contains('hidden')) renderVariance();
+            const hlSec = document.getElementById('section-highlights');
+            if (hlSec && !hlSec.classList.contains('hidden')) renderHighlights();
+            const t25Sec = document.getElementById('section-top25');
+            if (normSport === 'CFB' && t25Sec && !t25Sec.classList.contains('hidden')) renderTop25();
             renderIcons();
         }
 

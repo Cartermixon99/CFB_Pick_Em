@@ -45,6 +45,50 @@
         let nflGamesByWeek = {};
         let nflPlayoffPicks = {};
         let nflBonusBets = {};
+
+        // Multi-League Navigation & Daily Hub State
+        let activeTopTab = 'home'; // 'home' | 'league' | 'watchguide' | 'thelab'
+        let activeLeagueSubTab = 'picks'; // 'picks' | 'bonus' | 'playoffs' | 'rankings' | 'leaderboard' | 'highlights' | 'results' | 'season'
+        let activeTheLabSubTab = 'cfblab'; // 'cfblab' | 'chaos' | 'stadiums'
+        let homeSelectedDate = '';
+        let homeLeagueFilter = 'FOR_YOU'; // 'FOR_YOU' | 'LIVE' | 'ALL' | leagueId
+        let homeCollapsedLeagues = {};
+        let homeAutoRefreshTimer = null;
+
+        // Unified Dynamic League State (CBB, CBASE, NBA, NHL, plus NFL Power Rankings)
+        const dynamicLeagueState = {};
+        function ensureDynamicLeagueState(leagueId) {
+            const id = String(leagueId || '').toUpperCase();
+            if (!dynamicLeagueState[id]) {
+                dynamicLeagueState[id] = {
+                    activeDate: '',
+                    gamesByDate: {},       // yyyymmdd -> [game]
+                    gameLookup: {},        // gameKey -> game
+                    oddsLoadedDates: {},   // yyyymmdd -> bool
+                    postseasonGames: [],
+                    rankings: [],          // live ESPN rankings (AP / Coaches / D1)
+                    picks: {},             // gameKey -> { pick, date, weekKey, odds, home, away, ts }
+                    bonusBets: {},         // gameKey -> { moneyline, spread, total }
+                    playoffPicks: {},      // matchId -> teamName
+                    futuresPicks: {},      // marketKey -> selection
+                    rankingsSubmissions: {}, // weekKey -> { user -> { teams, timestamp } }
+                    rankingsDraft: [],
+                    rankingsDraftWeek: '',
+                    leaderboardData: [],   // array of user records from Firebase
+                    highlightsScope: 'week',
+                    highlightsWeek: '',
+                    lbMode: 'daily',       // 'daily' | 'season' | 'bonus'
+                    lbWeek: '',
+                    loading: false,
+                    error: '',
+                    listenersAttached: false,
+                    saveTimer: null,
+                    charts: { acc: null },
+                };
+            }
+            return dynamicLeagueState[id];
+        }
+
         let autosaveIntervalId = null;
         const pickChangeVersions = {
             CFB: { preseason: 0, weekly: 0, playoffs: 0 },

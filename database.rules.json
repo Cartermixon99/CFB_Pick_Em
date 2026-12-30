@@ -43,6 +43,41 @@
         ".read": true,
         ".write": true
       }
+    },
+    "watch_guide": {
+      "$user": {
+        ".read": true,
+        ".write": true
+      }
+    },
+    "league_data": {
+      ".read": true,
+      "$league": {
+        "leaderboard": {
+          "$user": {
+            ".write": true
+          }
+        },
+        "top25": {
+          "$week": {
+            "$user": {
+              ".write": true
+            }
+          }
+        },
+        "rankings": {
+          "$week": {
+            "$user": {
+              ".write": true
+            }
+          }
+        },
+        "futures": {
+          "$user": {
+            ".write": true
+          }
+        }
+      }
     }
   }
 }

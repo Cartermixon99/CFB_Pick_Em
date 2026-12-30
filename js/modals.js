@@ -2389,4 +2389,215 @@
             }
         });
 
+        // ==========================================
+        // MULTI-SPORT LIVE BOXSCORE MODAL (ALL 7 LEAGUES)
+        // ==========================================
+        async function openMultiSportGameModal(leagueId, eventId, fallbackTitle = 'Game Summary') {
+            const modal = document.getElementById('game-summary-modal');
+            const titleEl = document.getElementById('summary-title');
+            const loadingEl = document.getElementById('summary-loading');
+            const contentEl = document.getElementById('summary-content');
+            const refreshBtn = document.getElementById('summary-refresh-btn');
+            if (!modal || !loadingEl || !contentEl) return;
+
+            const cfg = (typeof getLeagueConfig === 'function')
+                ? getLeagueConfig(leagueId)
+                : { id: leagueId, name: leagueId, shortName: leagueId, sportType: 'football', espnPath: 'football/college-football', badgeClass: 'bg-slate-800 text-slate-300 border-slate-700' };
+
+            modal.classList.remove('hidden');
+            if (titleEl) titleEl.textContent = fallbackTitle || `${cfg.shortName} Box Score`;
+            loadingEl.classList.remove('hidden');
+            contentEl.classList.add('hidden');
+            if (refreshBtn) {
+                refreshBtn.classList.remove('hidden');
+                refreshBtn.classList.add('inline-flex');
+                refreshBtn.onclick = () => openMultiSportGameModal(leagueId, eventId, fallbackTitle);
+            }
+
+            if (!eventId) {
+                loadingEl.classList.add('hidden');
+                contentEl.classList.remove('hidden');
+                contentEl.innerHTML = `<div class="text-center py-10 text-xs text-slate-400">Live box score is not available for this matchup yet.</div>`;
+                return;
+            }
+
+            try {
+                const url = `https://site.api.espn.com/apis/site/v2/sports/${cfg.espnPath}/summary?event=${encodeURIComponent(eventId)}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`HTTP ${res.status}`);
+                const data = await res.json();
+
+                const comp = data.header?.competitions?.[0] || {};
+                const competitors = comp.competitors || [];
+                const home = competitors.find(c => c.homeAway === 'home') || competitors[0] || {};
+                const away = competitors.find(c => c.homeAway === 'away') || competitors[1] || {};
+                const status = comp.status?.type || {};
+                const isLive = status.state === 'in';
+                const isFinal = status.state === 'post';
+
+                const awayTeam = away.team || {};
+                const homeTeam = home.team || {};
+                const awayName = awayTeam.displayName || awayTeam.shortDisplayName || 'Away';
+                const homeName = homeTeam.displayName || homeTeam.shortDisplayName || 'Home';
+                const awayLogo = awayTeam.logos?.[0]?.href || awayTeam.logo || '';
+                const homeLogo = homeTeam.logos?.[0]?.href || homeTeam.logo || '';
+                const awayLines = Array.isArray(away.linescores) ? away.linescores : [];
+                const homeLines = Array.isArray(home.linescores) ? home.linescores : [];
+                const periodCount = Math.max(awayLines.length, homeLines.length);
+
+                const broadcasts = (comp.broadcasts || []).flatMap(b => (b.names || (b.media?.shortName ? [b.media.shortName] : []))).filter(Boolean);
+                const venue = data.gameInfo?.venue?.fullName || comp.venue?.fullName || '';
+                const teamStatsArr = data.boxscore?.teams || [];
+                const awayBox = teamStatsArr.find(t => t.homeAway === 'away') || teamStatsArr[0];
+                const homeBox = teamStatsArr.find(t => t.homeAway === 'home') || teamStatsArr[1];
+                const statRows = [];
+                if (awayBox?.statistics && homeBox?.statistics) {
+                    const homeMap = new Map(homeBox.statistics.map(s => [s.name || s.label, s]));
+                    awayBox.statistics.slice(0, 12).forEach(s => {
+                        const key = s.name || s.label;
+                        const hs = homeMap.get(key);
+                        if (hs && s.displayValue !== undefined && hs.displayValue !== undefined) {
+                            statRows.push({
+                                label: s.label || s.name,
+                                away: s.displayValue,
+                                home: hs.displayValue,
+                            });
+                        }
+                    });
+                }
+
+                const odds = data.pickcenter?.[0] || comp.odds?.[0] || null;
+                const leaders = (data.leaders || []).slice(0, 2);
+
+                const statusLabel = isLive
+                    ? (typeof formatPeriodLabel === 'function' ? formatPeriodLabel(cfg.sportType, comp.status?.period, comp.status?.displayClock, status.shortDetail, 'in') : (status.shortDetail || 'LIVE'))
+                    : (status.shortDetail || status.detail || (isFinal ? 'FINAL' : 'Scheduled'));
+
+                if (titleEl) titleEl.textContent = `${awayTeam.abbreviation || awayName} vs ${homeTeam.abbreviation || homeName}`;
+
+                contentEl.innerHTML = `
+                    <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
+                        <div class="flex items-center justify-between gap-2 flex-wrap text-xs">
+                            <div class="flex items-center gap-2">
+                                <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase border ${cfg.badgeClass}">${highlightEscape(cfg.shortName)}</span>
+                                ${isLive ? '<span class="rs-live-dot"></span>' : ''}
+                                <span class="font-black uppercase tracking-wider ${isLive ? 'text-emerald-400' : 'text-slate-300'}">${highlightEscape(statusLabel)}</span>
+                            </div>
+                            <div class="flex items-center gap-2 text-[11px] text-slate-400 font-semibold">
+                                ${broadcasts.length ? `<span class="px-2 py-0.5 rounded bg-white/[0.07] text-slate-200 font-bold">${highlightEscape(broadcasts.slice(0, 2).join(' / '))}</span>` : ''}
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-3 items-center gap-2 py-2">
+                            <div class="flex flex-col items-center text-center gap-1.5">
+                                ${awayLogo ? `<img src="${highlightEscape(awayLogo)}" alt="" class="w-12 h-12 sm:w-14 sm:h-14 object-contain logo-shadow">` : ''}
+                                <span class="text-xs sm:text-sm font-black text-white leading-tight">${highlightEscape(awayTeam.shortDisplayName || awayName)}</span>
+                                <span class="text-[10px] text-slate-400 font-semibold">${highlightEscape(away.record?.[0]?.displayValue || '')}</span>
+                            </div>
+                            <div class="text-center">
+                                <div class="text-2xl sm:text-4xl font-black text-white rs-score-num tracking-tight">
+                                    ${status.state === 'pre' ? 'VS' : `${highlightEscape(away.score ?? '0')} – ${highlightEscape(home.score ?? '0')}`}
+                                </div>
+                                ${odds?.details ? `<div class="text-[10px] font-mono text-purple-300 mt-1">${highlightEscape(odds.details)}${odds.overUnder ? ` • O/U ${odds.overUnder}` : ''}</div>` : ''}
+                            </div>
+                            <div class="flex flex-col items-center text-center gap-1.5">
+                                ${homeLogo ? `<img src="${highlightEscape(homeLogo)}" alt="" class="w-12 h-12 sm:w-14 sm:h-14 object-contain logo-shadow">` : ''}
+                                <span class="text-xs sm:text-sm font-black text-white leading-tight">${highlightEscape(homeTeam.shortDisplayName || homeName)}</span>
+                                <span class="text-[10px] text-slate-400 font-semibold">${highlightEscape(home.record?.[0]?.displayValue || '')}</span>
+                            </div>
+                        </div>
+
+                        ${venue ? `<p class="text-center text-[11px] text-slate-500 font-semibold flex items-center justify-center gap-1"><i data-lucide="map-pin" class="w-3 h-3"></i>${highlightEscape(venue)}</p>` : ''}
+                    </div>
+
+                    ${periodCount > 0 ? `
+                        <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-3 overflow-x-auto">
+                            <table class="w-full text-xs text-center rs-score-num">
+                                <thead>
+                                    <tr class="text-[10px] uppercase text-slate-500 border-b border-white/[0.06]">
+                                        <th class="text-left py-1.5 px-2">Team</th>
+                                        ${Array.from({ length: periodCount }).map((_, i) => `<th class="py-1.5 px-2">${cfg.sportType === 'baseball' ? i + 1 : (cfg.sportType === 'hockey' ? `P${i + 1}` : (i < 4 ? i + 1 : 'OT'))}</th>`).join('')}
+                                        <th class="py-1.5 px-2 text-white font-black">T</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr class="border-b border-white/[0.04]">
+                                        <td class="text-left py-1.5 px-2 font-bold text-slate-200">${highlightEscape(awayTeam.abbreviation || 'AWY')}</td>
+                                        ${Array.from({ length: periodCount }).map((_, i) => `<td class="py-1.5 px-2 text-slate-400">${highlightEscape(awayLines[i]?.displayValue ?? awayLines[i]?.value ?? '-')}</td>`).join('')}
+                                        <td class="py-1.5 px-2 font-black text-white">${highlightEscape(away.score ?? '-')}</td>
+                                    </tr>
+                                    <tr>
+                                        <td class="text-left py-1.5 px-2 font-bold text-slate-200">${highlightEscape(homeTeam.abbreviation || 'HME')}</td>
+                                        ${Array.from({ length: periodCount }).map((_, i) => `<td class="py-1.5 px-2 text-slate-400">${highlightEscape(homeLines[i]?.displayValue ?? homeLines[i]?.value ?? '-')}</td>`).join('')}
+                                        <td class="py-1.5 px-2 font-black text-white">${highlightEscape(home.score ?? '-')}</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    ` : ''}
+
+                    ${statRows.length ? `
+                        <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 space-y-2.5">
+                            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Team Stats</h3>
+                            <div class="space-y-2">
+                                ${statRows.map(r => `
+                                    <div class="grid grid-cols-3 items-center text-xs py-1 border-b border-white/[0.04] last:border-b-0">
+                                        <span class="font-bold text-white rs-score-num">${highlightEscape(r.away)}</span>
+                                        <span class="text-center text-[10px] font-bold uppercase text-slate-400">${highlightEscape(r.label)}</span>
+                                        <span class="text-right font-bold text-white rs-score-num">${highlightEscape(r.home)}</span>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    ${leaders.length ? `
+                        <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 space-y-3">
+                            <h3 class="text-xs font-black uppercase tracking-wider text-slate-400">Game Leaders</h3>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                ${leaders.map(teamBlk => {
+                                    const cats = (teamBlk.leaders || []).slice(0, 3);
+                                    return `
+                                        <div class="space-y-2">
+                                            <p class="text-[11px] font-black text-purple-300">${highlightEscape(teamBlk.team?.displayName || '')}</p>
+                                            ${cats.map(cat => {
+                                                const top = cat.leaders?.[0];
+                                                if (!top) return '';
+                                                return `
+                                                    <div class="flex items-center justify-between text-xs bg-black/40 border border-white/[0.05] rounded-lg px-2.5 py-1.5 gap-2">
+                                                        <span class="text-slate-400 truncate"><strong class="text-white">${highlightEscape(top.athlete?.shortName || top.athlete?.displayName || '')}</strong> · ${highlightEscape(cat.shortDisplayName || cat.displayName || '')}</span>
+                                                        <span class="font-mono font-bold text-emerald-400 shrink-0">${highlightEscape(top.displayValue || '')}</span>
+                                                    </div>
+                                                `;
+                                            }).join('')}
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    ` : ''}
+
+                    ${cfg.hasPickemHub ? `
+                        <div class="flex items-center justify-end gap-2 pt-1">
+                            <button type="button" onclick="closeGameSummary(); switchTab('league', { sport: '${highlightEscape(cfg.id)}', sub: 'picks' });" class="min-h-[40px] px-4 rounded-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                                <i data-lucide="arrow-right" class="w-3.5 h-3.5"></i> Open ${highlightEscape(cfg.shortName)} Picks
+                            </button>
+                        </div>
+                    ` : ''}
+                `;
+
+                loadingEl.classList.add('hidden');
+                contentEl.classList.remove('hidden');
+                renderIcons();
+            } catch (err) {
+                loadingEl.classList.add('hidden');
+                contentEl.classList.remove('hidden');
+                contentEl.innerHTML = `<div class="text-center py-10 space-y-2">
+                    <p class="text-sm font-bold text-rose-400">Could not load live box score.</p>
+                    <p class="text-xs text-slate-500">${highlightEscape(err?.message || 'ESPN feed unavailable.')}</p>
+                </div>`;
+            }
+        }
+
+
 
