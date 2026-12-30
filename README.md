@@ -1,4 +1,4 @@
-# 🏆 Carter's Pick 'Em (CFB & NFL)
+# 🏆 Carter's Pick 'Em & Multi-Sport Hub
 
 [![Firebase Hosting](https://img.shields.io/badge/Hosted_With-Firebase-FFCA28?style=flat-square&logo=firebase&logoColor=black)](https://cfb-pick--em-d47c6.web.app)
 [![JavaScript](https://img.shields.io/badge/JavaScript-ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
@@ -7,7 +7,7 @@
 [![Python Pipelines](https://img.shields.io/badge/Data_Pipelines-Python_3.12-3776AB?style=flat-square&logo=python&logoColor=white)](scripts/)
 [![Live Production App](https://img.shields.io/badge/Live_App-cfb--pick----em--d47c6.web.app-4DFFBC?style=flat-square)](https://cfb-pick--em-d47c6.web.app)
 
-A modern, real-time sports prediction, odds analysis, college football analytics lab, and community competition web application for **College Football (CFB)** and the **National Football League (NFL)**. Powered by modular vanilla JavaScript, ESPN Scoreboard APIs, CFBD Python data pipelines, Tailwind CSS, Chart.js, D3 Sankey, Leaflet, and Google Firebase Realtime Database.
+A modern, real-time sports prediction, multi-league pick 'em, Watch Guide, college football analytics lab, and community competition web application covering **College Football (CFB)**, **NFL**, **College Basketball (CBB)**, **College Baseball (CBASE)**, **NBA**, and **NHL**. Powered by modular vanilla JavaScript, ESPN Scoreboard APIs, CFBD Python data pipelines, Tailwind CSS, Chart.js, D3 Sankey, Leaflet, and Google Firebase Realtime Database.
 
 🌐 **Live Application:** [https://cfb-pick--em-d47c6.web.app](https://cfb-pick--em-d47c6.web.app)  
 📋 **Latest Release Notes:** [CHANGELOG.md](CHANGELOG.md)
@@ -39,13 +39,11 @@ A modern, real-time sports prediction, odds analysis, college football analytics
 
 ## 🆕 What's New
 
-See [CHANGELOG.md](CHANGELOG.md) for the complete breakdown of the **December 2026 Blueprint Expansion (`d2979f3`)**, which added:
-- **Guest Mode & URL Deep-Linking:** Explore **Playoffs**, **CFB Lab**, **Chaos & Beats**, and **Stadiums** without signing in, or share direct tab links (`?tab=lab&sub=trophies`).
-- **Live 12-Team CFP Bracket + Simulators:** Interactive bracket tree & mobile round cards, community consensus bars, **10,000-trial Monte Carlo What-If Odds**, and a drag-and-drop **Blind Resume** committee alignment test.
-- **CFB Lab (`#section-lab`):** **Title Belts** (9 historical belts/trophies), **Rivalry Salt Explorer** (24 rivalries + custom pairs, radar/era/WP charts, deficit simulator), **Metric Sandbox** (7-slider custom power rating builder), and **Transfer Portal** (D3 Sankey conference flows + Net WAR leaderboard).
-- **Chaos & Beats (`#section-chaos`):** **Sickos Tracker** (live Saturday chaos alerts + weekly slate) and **Bad Beat Hall** (spread cover-probability curves + situational ATS trends).
-- **Multi-Sport Stadiums (`#section-stadiums`):** Interactive **Leaflet** map covering **200 venues** (**138 CFB**, **32 NHL**, **30 MLB**) with visited/bucket-list tracking and ESPN historical ticket-stub logging.
-- **Automated Pipelines & Workflows:** 11 Python data scripts with pytest suites and scheduled GitHub Actions workflows.
+See [CHANGELOG.md](CHANGELOG.md) for the complete release history. Highlights from the **December 30, 2026** updates:
+- **Home Hub & TV Watch Guide (`js/home.js`, `js/watch_guide.js`):** Unified multi-sport Home dashboard with live/upcoming **Top 5 Games of the Day** spotlighting, `visibilitychange`-aware live score polling, favorite-team tracking (`data/watch_guide_teams.json`), and a full TV Watch Guide.
+- **Multi-League Hub & Futures Picks Engine (`js/leagues.js`, `js/league_hub.js`, `js/league_api.js`, `js/futures.js`):** Dedicated hubs for **CBB**, **College Baseball (CBASE)**, **NBA**, and **NHL** featuring custom inline SVG league icons, Power 4 & Top 25 pick-board filtering for college slates, and an expanded **Futures Picks Engine** (Championships/Awards, Conference/Division winners, Win Totals O/U, Community Consensus, and shareable slips).
+- **262-Venue Multi-Sport Stadium Tracker (`js/stadiums.js`, `data/venues.json`):** Expanded the interactive Leaflet bucket-list map from 200 to **262 venues** by adding **32 NFL** stadiums and **30 NBA** arenas alongside **138 CFB**, **32 NHL**, and **30 MLB** venues, complete with ESPN historical ticket-stub lookup for all 5 sports.
+- **CFB Blueprint Expansion (`d2979f3`):** Guest Mode, URL deep-linking, **Live 12-Team CFP Bracket + Monte Carlo & Blind Resume**, **CFB Lab** (Title Belts, Rivalry Salt, Metric Sandbox, Transfer Portal), **Chaos & Beats** (Sickos Tracker & Bad Beat Hall), Python pipelines, and GitHub Actions automation.
 
 ---
 
@@ -77,8 +75,8 @@ See [CHANGELOG.md](CHANGELOG.md) for the complete breakdown of the **December 20
 - **Bad Beat Hall (`js/bad_beats.js`):** Interactive Chart.js **Cover Probability vs. Win Probability** timeline visualizer (`data/bad_beats.json`) paired with **Situational ATS Trends** (`overall`, `home_dog`, `road_fav`, `after_bye`, `non_conf`).
 
 ### 📍 Multi-Sport Stadium Bucket-List Tracker
-- **Interactive Venue Map (`#section-stadiums`, `js/stadiums.js`):** Powered by **Leaflet** across **200 venues** (**138 CFB**, **32 NHL**, **30 MLB**) in `data/venues.json`.
-- **Personal Travel & Ticket Stubs:** Mark venues as **Visited** or **Bucket List**, compute **Haversine** travel miles from your home base, save logistics notes, and attach **ESPN Historical Game Ticket Stubs** synced to Firebase `bucket_list/$user`.
+- **Interactive Venue Map (`#section-stadiums`, `js/stadiums.js`):** Powered by **Leaflet** across **262 venues** (**138 CFB**, **32 NFL**, **30 NBA**, **32 NHL**, **30 MLB**) in `data/venues.json`.
+- **Personal Travel & Ticket Stubs:** Mark venues as **Visited** or **Bucket List**, compute **Haversine** travel miles from your home base, save logistics notes, and attach **ESPN Historical Game Ticket Stubs** across all 5 sports synced to Firebase `bucket_list/$user`.
 
 ### 🗳️ Top 25 Ballot, Leaderboards, Highlights & Preseason
 - **Community Top 25 Ballot (`js/top25.js`):** Drag-and-drop weekly Top 25 voting with Sunday lockout schedules and aggregated community rankings.
@@ -130,6 +128,12 @@ CFB_Pick_Em/
 │   ├── sickos.js                                 # Sickos Game of the Week & live chaos tracker
 │   ├── bad_beats.js                              # Bad Beat Hall & spread cover-prob visualizer
 │   ├── stadiums.js                               # Multi-sport Leaflet stadium bucket-list tracker
+│   ├── home.js                                   # Multi-sport Home dashboard & Top 5 spotlight
+│   ├── watch_guide.js                            # TV Watch Guide & favorite team schedules
+│   ├── leagues.js                                # Multi-league registry & custom SVG league icons
+│   ├── league_api.js                             # ESPN multi-league scoreboards & standings API
+│   ├── league_hub.js                             # CBB/CBASE/NBA/NHL pick boards & P4/Top25 filter
+│   ├── futures.js                                # Multi-league futures, awards & win totals O/U
 │   ├── app.js                                    # Lifecycle bootstrapping, guest mode & RTDB sync
 │   └── cache.js                                  # Client-side LocalStorage cache with TTL
 ├── data/
@@ -142,7 +146,8 @@ CFB_Pick_Em/
 │   ├── portal_teams.json                         # Transfer portal Net WAR & conference flows
 │   ├── cfp_simulations.json                      # 10,000-trial CFP Monte Carlo & blind resumes
 │   ├── bad_beats.json                            # Historical bad beats & situational ATS trends
-│   ├── venues.json                               # 200 stadiums/arenas/ballparks (CFB/NHL/MLB)
+│   ├── venues.json                               # 262 stadiums/arenas/ballparks (CFB/NFL/NBA/NHL/MLB)
+│   ├── watch_guide_teams.json                    # Watch Guide team metadata & TV mappings
 │   └── rivalries/                                 # index.json + 24 rivalry detail JSON files
 ├── scripts/                                      # Python 3.12 CFBD/ESPN data pipelines & tests
 │   ├── config.py                                 # .env loader, URL config & team normalization
@@ -190,6 +195,12 @@ CFB_Pick_Em/
 | [js/sickos.js](js/sickos.js) | Sickos slate & live chaos detection | `computeClientSickosScore()`, `detectLiveChaosFromCfbGames()`, `getSickosScoreForGame()` |
 | [js/bad_beats.js](js/bad_beats.js) | Bad Beat Hall & cover probability charts | `estimateClientCoverProbability()`, `renderCoverProbabilityChart()`, `initModalSummaryProbChart()` |
 | [js/stadiums.js](js/stadiums.js) | Multi-sport Leaflet bucket-list tracker | `ensureVenuesLoaded()`, `toggleVenueStatus()`, `attachHistoricalTicketStub()`, `haversineMiles()` |
+| [js/home.js](js/home.js) | Multi-sport Home dashboard & live polling | `fetchHomeEventsForDate()`, `refreshHomeLiveIfStale()`, `renderWatchGuideSpotlightHtml()` |
+| [js/watch_guide.js](js/watch_guide.js) | TV Watch Guide & favorite teams | `renderWatchGuide()`, `getActiveWatchGuideTimeZone()` |
+| [js/leagues.js](js/leagues.js) | League registry & custom SVG icons | `LEAGUE_REGISTRY`, `getLeagueConfig()`, `renderLeagueIcon()` |
+| [js/league_api.js](js/league_api.js) | ESPN multi-league scoreboards & standings | `fetchDynamicLeagueScoreboard()`, `ensureDynamicRankingsDirectory()` |
+| [js/league_hub.js](js/league_hub.js) | CBB/CBASE/NBA/NHL hub & P4/Top 25 filter | `renderDynamicPicksView()`, `isDynamicGameEligibleForPicks()`, `getDynamicPickableGames()` |
+| [js/futures.js](js/futures.js) | Multi-league Futures Picks Engine | `FUTURES_MARKETS_BY_LEAGUE`, `setFuturePick()`, `setFutureWinTotal()`, `shareDynamicFutures()` |
 | [js/app.js](js/app.js) | Main initialization, guest mode & RTDB sync | `window.onload`, `browseAsGuest()`, `login()`, `startFirebaseListeners()` |
 | [js/cache.js](js/cache.js) | Local storage cache with TTL validation | `PickEmCache.get()`, `PickEmCache.set()` |
 

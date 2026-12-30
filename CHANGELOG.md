@@ -1,6 +1,33 @@
 # Changelog & Release Summary
 
-All notable changes and new additions to **Carter's Pick 'Em (CFB & NFL)** are documented here.
+All notable changes and new additions to **Carter's Pick 'Em & Multi-Sport Hub** are documented here.
+
+---
+
+## [2026-12-30] Multi-League Futures, 262-Venue Stadium Expansion, P4/Top-25 Filtering & Home Live Refresh
+
+This update expands the **Home**, **Leagues Hub**, **Watch Guide**, and **Stadiums** experiences with multi-league futures markets, NFL & NBA venue tracking, Power 4 / Top 25 college slate filtering, and smarter live score polling.
+
+### ✨ New Features & Enhancements
+- **Multi-League Futures Picks Engine ([`js/futures.js`](js/futures.js), [`index.html`](index.html)):**
+  - Added `FUTURES_MARKETS_BY_LEAGUE` for **CBB**, **College Baseball (CBASE)**, **NBA**, and **NHL**.
+  - Supports **Championships & Awards** (team picker with search + player text inputs), **Conference / Division Champions**, **Win Totals Over/Under**, **Community Consensus** breakdowns, unit sizing, and **Shareable Futures Slips** (`shareDynamicFutures()`).
+- **262-Venue Multi-Sport Stadium Tracker ([`data/venues.json`](data/venues.json), [`js/stadiums.js`](js/stadiums.js)):**
+  - Expanded `data/venues.json` from 200 to **262 venues** by adding **32 NFL** stadiums and **30 NBA** arenas (now covering **138 CFB**, **32 NFL**, **30 NBA**, **32 NHL**, and **30 MLB** venues).
+  - Updated sport filter pills (`ALL`, `CFB`, `NFL`, `NBA`, `NHL`, `MLB`), stats banner counts, and ESPN historical ticket-stub lookup support for NFL and NBA.
+- **College Basketball & Baseball Pick-Board Filtering ([`js/league_hub.js`](js/league_hub.js)):**
+  - Added `P4_CANONICAL_SET`, `CBB_2026_RANKED_EXTRA`, `CBASE_2026_FINAL_TOP25_EXTRA`, `isDynamicGameEligibleForPicks()`, and `getDynamicPickableGames()` so **CBB** and **CBASE** pick boards focus on Power 4 and Top 25 matchups.
+- **Custom Inline SVG League Icons ([`js/leagues.js`](js/leagues.js), [`js/league_hub.js`](js/league_hub.js)):**
+  - Added `renderLeagueIcon()` with crisp custom SVG icons for **CFB**, **CBB**, **CBASE**, and **NHL**.
+- **Home Live Polling & Top 5 Games Spotlight ([`js/home.js`](js/home.js)):**
+  - Added `isHomeActivelyVisible()`, `hasHomeLiveOrStartingGames()`, `refreshHomeLiveIfStale()`, and a `visibilitychange` listener for non-flickering live score refreshes.
+  - Upgraded the Watch Guide spotlight (`renderWatchGuideSpotlightHtml()`) to rank the **Top 5 Games of the Day** using favorite teams, live/upcoming status, ranked-vs-ranked matchups, and playoff priority.
+
+---
+
+## [2026-12-30] Home Dashboard, Leagues Hub & Watch Guide (`153bf73`)
+
+- Added **Home** (`js/home.js`), **TV Watch Guide** (`js/watch_guide.js`, `data/watch_guide_teams.json`), and **Leagues Hub** (`js/leagues.js`, `js/league_api.js`, `js/league_hub.js`) with UI styling and Firebase Realtime Database rules updates.
 
 ---
 

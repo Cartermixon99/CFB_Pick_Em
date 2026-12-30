@@ -128,6 +128,8 @@ async function lookupHistoricalGamesByDate() {
     const yyyymmdd = dateInput.replace(/-/g, '');
     const sportPaths = {
         CFB: 'football/college-football',
+        NFL: 'football/nfl',
+        NBA: 'basketball/nba',
         NHL: 'hockey/nhl',
         MLB: 'baseball/mlb',
     };
@@ -272,9 +274,9 @@ function renderStadiumStatsBanner() {
     const venues = venuesDataset.venues || [];
     const byId = new Map(venues.map(v => [v.venue_id, v]));
     const visitedIds = Object.keys(userBucketState.visited_venues);
-    const counts = venuesDataset.counts || { CFB: 134, NHL: 32, MLB: 30 };
+    const counts = venuesDataset.counts || { CFB: 138, NFL: 32, NBA: 30, NHL: 32, MLB: 30 };
 
-    const visitedBySport = { CFB: 0, NHL: 0, MLB: 0 };
+    const visitedBySport = { CFB: 0, NFL: 0, NBA: 0, NHL: 0, MLB: 0 };
     let totalMiles = 0;
     const home = userBucketState.home_coords || { lat: 33.9519, lng: -83.3576 };
     visitedIds.forEach(id => {
@@ -293,7 +295,7 @@ function renderStadiumStatsBanner() {
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
                 <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Venues Visited</div>
                 <div class="text-2xl font-black font-mono text-[#4DFFBC] mt-0.5">${visitedIds.length}<span class="text-xs text-slate-400">/${venues.length}</span></div>
-                <div class="text-[11px] font-bold text-slate-400">CFB ${visitedBySport.CFB}/${counts.CFB} • NHL ${visitedBySport.NHL}/${counts.NHL} • MLB ${visitedBySport.MLB}/${counts.MLB}</div>
+                <div class="text-[11px] font-bold text-slate-400">CFB ${visitedBySport.CFB}/${counts.CFB || 0} • NFL ${visitedBySport.NFL}/${counts.NFL || 0} • NBA ${visitedBySport.NBA}/${counts.NBA || 0} • NHL ${visitedBySport.NHL}/${counts.NHL || 0} • MLB ${visitedBySport.MLB}/${counts.MLB || 0}</div>
             </div>
             <div class="bg-slate-950 border border-slate-800 rounded-xl p-3.5">
                 <div class="text-[10px] font-black uppercase tracking-wider text-slate-400">Bucket List</div>
@@ -386,7 +388,7 @@ async function renderStadiumsView() {
     if (!container) return;
 
     if (!venuesDataset) {
-        container.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-bold text-slate-500">Loading 190+ CFB, NHL &amp; MLB stadiums...</div>`;
+        container.innerHTML = `<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm font-bold text-slate-500">Loading 260+ CFB, NFL, NBA, NHL &amp; MLB stadiums...</div>`;
         try {
             await ensureVenuesLoaded();
         } catch (err) {
@@ -404,8 +406,8 @@ async function renderStadiumsView() {
                         <p class="text-[10px] font-bold uppercase tracking-widest text-emerald-400">Multi-Sport Passport</p>
                         <h2 class="text-lg sm:text-xl font-black">Gameday Atmosphere &amp; Stadium Bucket-List</h2>
                     </div>
-                    <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
-                        ${['ALL', 'CFB', 'NHL', 'MLB'].map(sp => `<button type="button" onclick="setStadiumSportFilter('${sp}')" class="min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-all active:scale-[0.98] ${stadiumSportFilter === sp ? 'bg-purple-600 text-white' : 'text-slate-300 hover:text-white'}">${sp}</button>`).join('')}
+                    <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 overflow-x-auto no-scrollbar max-w-full">
+                        ${['ALL', 'CFB', 'NFL', 'NBA', 'NHL', 'MLB'].map(sp => `<button type="button" onclick="setStadiumSportFilter('${sp}')" class="min-h-[40px] px-3 py-1.5 rounded-lg font-bold text-xs cursor-pointer transition-all active:scale-[0.98] shrink-0 ${stadiumSportFilter === sp ? 'bg-purple-600 text-white' : 'text-slate-300 hover:text-white'}">${sp}</button>`).join('')}
                     </div>
                 </div>
                 <div id="stadium-stats-banner"></div>
@@ -434,6 +436,8 @@ async function renderStadiumsView() {
                 <div class="flex flex-wrap items-center gap-2">
                     <select id="stadium-lookup-sport" aria-label="Lookup sport" class="px-3 py-2 rounded-lg border border-slate-200 bg-slate-50 text-base sm:text-xs font-bold">
                         <option value="CFB">CFB</option>
+                        <option value="NFL">NFL</option>
+                        <option value="NBA">NBA</option>
                         <option value="NHL">NHL</option>
                         <option value="MLB">MLB</option>
                     </select>

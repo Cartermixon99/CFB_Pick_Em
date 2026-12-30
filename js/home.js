@@ -7,6 +7,7 @@ let homeLoadedEvents = [];
 let homeLoading = false;
 let homeError = '';
 let homeFetchToken = 0;
+let homeVisibilityListenerBound = false;
 
 function getHomeTimeZone() {
     return (typeof getActiveWatchGuideTimeZone === 'function')
@@ -131,7 +132,11 @@ async function fetchHomeEventsForDate(dateStr, forceRefresh = false) {
     const token = ++homeFetchToken;
     homeLoading = true;
     homeError = '';
-    renderHomeContentOnly();
+    if (forceRefresh && homeLoadedEvents.length) {
+        renderHomeHeaderStrip();
+    } else {
+        renderHomeContentOnly();
+    }
 
     const yyyymmdd = targetDate.replace(/-/g, '');
     const leagues = (typeof LEAGUE_REGISTRY !== 'undefined') ? LEAGUE_REGISTRY : [];
@@ -294,16 +299,49 @@ function toggleHomeLeagueCollapse(leagueId) {
     renderHomeContentOnly();
 }
 
+function isHomeActivelyVisible() {
+    const sec = document.getElementById('section-home');
+    if (!sec || sec.classList.contains('hidden')) return false;
+    if (typeof document !== 'undefined' && document.visibilityState && document.visibilityState !== 'visible') {
+        return false;
+    }
+    return true;
+}
+
+function hasHomeLiveOrStartingGames() {
+    const nowMs = Date.now();
+    const isToday = (homeSelectedDate || getHomeTodayStr()) === getHomeTodayStr();
+    return (homeLoadedEvents || []).some(e =>
+        e.statusState === 'in' ||
+        (isToday && e.statusState === 'pre' && Number.isFinite(e.startMs) && e.startMs <= nowMs + 60000)
+    );
+}
+
+function refreshHomeLiveIfStale() {
+    if (!isHomeActivelyVisible() || homeLoading) return;
+    if (!hasHomeLiveOrStartingGames()) return;
+    const targetDate = homeSelectedDate || getHomeTodayStr();
+    const cached = homeEventsCache.get(targetDate);
+    const ageMs = cached ? (Date.now() - cached.fetchedAt) : Infinity;
+    if (ageMs >= 60000) {
+        fetchHomeEventsForDate(targetDate, true);
+    }
+}
+
 function startHomeAutoRefreshIfNeeded() {
+    if (!homeVisibilityListenerBound && typeof document !== 'undefined') {
+        homeVisibilityListenerBound = true;
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') {
+                refreshHomeLiveIfStale();
+            }
+        });
+    }
     if (homeAutoRefreshTimer) return;
     homeAutoRefreshTimer = setInterval(() => {
-        const sec = document.getElementById('section-home');
-        if (!sec || sec.classList.contains('hidden')) return;
-        if (homeSelectedDate !== getHomeTodayStr()) return;
-        const hasLive = homeLoadedEvents.some(e => e.statusState === 'in');
-        if (hasLive) {
-            fetchHomeEventsForDate(homeSelectedDate, true);
-        }
+        if (!isHomeActivelyVisible() || homeLoading) return;
+        if (!hasHomeLiveOrStartingGames()) return;
+        fetchHomeEventsForDate(homeSelectedDate || getHomeTodayStr(), true);
     }, 60000);
 }
 
@@ -328,23 +366,47 @@ function renderWatchGuideSpotlightHtml(events) {
 
     const nowMs = Date.now();
     const isToday = homeSelectedDate === getHomeTodayStr();
-    const favNames = getFavoriteTeamNamesList();
 
-    // Pick top 4 spotlight games: live favorites -> live -> starting within 3h -> top upcoming
-    const scoredTv = tvEvents
-        .filter(ev => ev.statusState !== 'post')
+    // Rank Top 5 Games of the Day: Favorite teams, Live/close, Playoff/Top 25, League Priority, Televised
+    const pool = tvEvents.length >= 5 ? tvEvents : events;
+    const scoredGames = pool
         .map(ev => {
-            const fav = getHomeFavMeta(ev).isFav ? 100 : 0;
-            const live = ev.statusState === 'in' ? 60 : 0;
-            const soon = (isToday && ev.statusState === 'pre' && ev.startMs - nowMs <= 3 * 3600000 && ev.startMs >= nowMs - 30 * 60000) ? 35 : 0;
+            const isFav = getHomeFavMeta(ev).isFav;
+            const fav = isFav ? 120 : 0;
+            const live = ev.statusState === 'in' ? 70 : (ev.statusState === 'pre' ? 30 : 0);
+            const soon = (isToday && ev.statusState === 'pre' && ev.startMs - nowMs <= 4 * 3600000 && ev.startMs >= nowMs - 30 * 60000) ? 25 : 0;
             const prio = Math.max(0, 28 - getLeaguePriorityIndex(ev.league) * 4);
-            const rankBonus = Math.min(ev.home?.rank || 99, ev.away?.rank || 99) <= 25 ? 18 : 0;
-            const playoffBonus = ev.isPlayoff ? 24 : 0;
-            return { ev, score: fav + live + soon + prio + rankBonus + playoffBonus };
+            const awayR = ev.away?.rank || 99;
+            const homeR = ev.home?.rank || 99;
+            const bothRanked = (awayR <= 25 && homeR <= 25) ? 32 : (Math.min(awayR, homeR) <= 25 ? 18 : 0);
+            const playoffBonus = ev.isPlayoff ? 30 : 0;
+            const hasTv = Array.isArray(ev.channels) && ev.channels.length > 0 ? 12 : 0;
+            let closeBonus = 0;
+            if (ev.statusState === 'in' || ev.statusState === 'post') {
+                const aS = Number(ev.away?.score);
+                const hS = Number(ev.home?.score);
+                if (Number.isFinite(aS) && Number.isFinite(hS)) {
+                    const diff = Math.abs(aS - hS);
+                    if (diff <= 5) closeBonus = 18;
+                    else if (diff <= 10) closeBonus = 8;
+                }
+            }
+            const reasons = [];
+            if (isFav) reasons.push('Favorite');
+            if (ev.isPlayoff) reasons.push('Playoff');
+            if (bothRanked >= 32) reasons.push('Ranked Matchup');
+            else if (bothRanked > 0) reasons.push('Top 25');
+            if (closeBonus >= 18 && ev.statusState === 'in') reasons.push('Close Game');
+            return {
+                ev,
+                isFav,
+                reason: reasons[0] || '',
+                score: fav + live + soon + prio + bothRanked + playoffBonus + hasTv + closeBonus,
+            };
         })
         .sort((a, b) => b.score - a.score || a.ev.startMs - b.ev.startMs);
 
-    const spotlight = scoredTv.slice(0, 4).map(x => x.ev);
+    const top5 = scoredGames.slice(0, 5);
 
     // Build concise channel breakdown pills
     const channelCounts = {};
@@ -369,13 +431,13 @@ function renderWatchGuideSpotlightHtml(events) {
                         <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-purple-500/20 border border-purple-500/35 text-[10px] font-black uppercase tracking-widest text-purple-300">
                             <i data-lucide="tv" class="w-3 h-3"></i> Watch Guide Spotlight
                         </span>
-                        ${liveOnTv > 0 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black text-emerald-400"><span class="rs-live-dot"></span> ${liveOnTv} On Right Now</span>` : ''}
+                        ${liveOnTv > 0 ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-black text-emerald-400"><span class="rs-live-dot"></span> ${liveOnTv} Live Now</span>` : ''}
                     </div>
                     <h2 class="text-base sm:text-lg font-black text-white tracking-tight mt-1.5">
-                        ${isToday ? (liveOnTv > 0 ? "What to Watch Right Now" : "Today's Best Broadcasts") : `Broadcast Slate • ${homeSelectedDate}`}
+                        ${isToday ? 'Top 5 Games of the Day' : `Top 5 Games • ${homeSelectedDate}`}
                     </h2>
                     <p class="text-xs text-slate-400 mt-0.5">
-                        ${tvEvents.length} televised games across your channels${totalFavs ? ` • prioritized for ${totalFavs} favorite team${totalFavs === 1 ? '' : 's'}` : ' • tap Favorites to personalize'}
+                        ${tvEvents.length} televised games across your channels${totalFavs ? ` • ranked for ${totalFavs} favorite team${totalFavs === 1 ? '' : 's'}` : ' • tap Favorites to personalize'}
                     </p>
                 </div>
 
@@ -392,23 +454,69 @@ function renderWatchGuideSpotlightHtml(events) {
                 </div>
             </div>
 
-            ${spotlight.length ? `
-                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-                    ${spotlight.map(ev => {
+            ${top5.length ? `
+                <div class="space-y-2">
+                    ${top5.map(({ ev, isFav, reason }, idx) => {
+                        const rank = idx + 1;
+                        const cfg = getLeagueConfig(ev.league);
                         const eff = (typeof resolveEffectiveWatchGuideChannels === 'function')
-                            ? resolveEffectiveWatchGuideChannels(ev.channels, prefs)
-                            : ev.channels;
-                        const cloned = { ...ev, channels: eff.length ? eff : ev.channels };
-                        return renderRealScoreCard(cloned, {
-                            isFavorite: getHomeFavMeta(ev).isFav,
-                            favTeams: favNames,
-                            showLeaguePill: true,
-                        });
+                            ? resolveEffectiveWatchGuideChannels(ev.channels || [], prefs)
+                            : (ev.channels || []);
+                        const channel = eff[0] || ev.channels?.[0] || '';
+                        const isLive = ev.statusState === 'in';
+                        const isFinal = ev.statusState === 'post';
+                        const startText = ev.startMs
+                            ? ((typeof formatTimeShortInZone === 'function') ? formatTimeShortInZone(ev.startMs, tz) : new Date(ev.startMs).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }))
+                            : '';
+                        const statusText = isLive
+                            ? formatPeriodLabel(cfg.sportType, ev.period, ev.clock, ev.statusDetail, 'in')
+                            : (isFinal ? (ev.statusDetail || 'FINAL') : (startText || 'TBD'));
+                        const hasScore = (isLive || isFinal) && ev.away?.score !== '' && ev.home?.score !== '';
+                        const rankBadgeCls = rank === 1
+                            ? 'bg-amber-400 text-black'
+                            : rank === 2
+                                ? 'bg-slate-200 text-black'
+                                : rank === 3
+                                    ? 'bg-amber-600/90 text-white'
+                                    : 'bg-white/[0.08] text-slate-300';
+                        const safeTitle = String(`${ev.away?.shortName || 'Away'} vs ${ev.home?.shortName || 'Home'}`).replace(/\\/g, '\\\\').replace(/'/g, '').replace(/"/g, '');
+
+                        return `
+                            <button type="button" onclick="openMultiSportGameModal('${highlightEscape(ev.league)}', '${highlightEscape(ev.eventId)}', '${highlightEscape(safeTitle)}')"
+                                class="w-full rs-card px-3 py-2.5 flex items-center justify-between gap-3 text-left cursor-pointer ${isLive ? 'rs-card-live' : ''} ${isFav ? 'rs-card-fav' : ''}">
+                                <div class="flex items-center gap-2.5 sm:gap-3 min-w-0 flex-1">
+                                    <span class="w-7 h-7 rounded-lg font-black text-xs flex items-center justify-center shrink-0 rs-score-num ${rankBadgeCls}">#${rank}</span>
+                                    <div class="min-w-0 flex-1 space-y-1">
+                                        <div class="flex items-center gap-1.5 flex-wrap text-[10px]">
+                                            <span class="px-1.5 py-0.5 rounded font-black uppercase tracking-wider border ${cfg.badgeClass}">${highlightEscape(cfg.shortName)}</span>
+                                            ${isLive ? '<span class="rs-live-dot"></span>' : ''}
+                                            <span class="font-bold uppercase tracking-wider ${isLive ? 'text-emerald-400' : 'text-slate-400'}">${highlightEscape(statusText)}</span>
+                                            ${reason ? `<span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-[9px] font-bold text-amber-300">${highlightEscape(reason)}</span>` : ''}
+                                        </div>
+                                        <div class="flex items-center gap-2 min-w-0 text-xs sm:text-sm font-extrabold text-white">
+                                            <span class="flex items-center gap-1.5 min-w-0 truncate">
+                                                ${ev.away?.logo ? `<img src="${highlightEscape(ev.away.logo)}" alt="" class="w-4 h-4 object-contain shrink-0">` : ''}
+                                                <span class="truncate">${ev.away?.rank ? `<span class="text-amber-400 text-[11px] mr-0.5">#${ev.away.rank}</span>` : ''}${highlightEscape(ev.away?.shortName || 'Away')}</span>
+                                            </span>
+                                            <span class="text-slate-500 font-bold text-[11px] shrink-0">@</span>
+                                            <span class="flex items-center gap-1.5 min-w-0 truncate">
+                                                ${ev.home?.logo ? `<img src="${highlightEscape(ev.home.logo)}" alt="" class="w-4 h-4 object-contain shrink-0">` : ''}
+                                                <span class="truncate">${ev.home?.rank ? `<span class="text-amber-400 text-[11px] mr-0.5">#${ev.home.rank}</span>` : ''}${highlightEscape(ev.home?.shortName || 'Home')}</span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    ${hasScore ? `<span class="rs-score-num text-sm sm:text-base font-black text-white">${highlightEscape(ev.away.score)}–${highlightEscape(ev.home.score)}</span>` : ''}
+                                    ${channel ? `<span class="px-2 py-1 rounded-md bg-white/[0.07] border border-white/[0.08] text-[10px] font-bold text-slate-200 whitespace-nowrap">${highlightEscape(channel)}</span>` : ''}
+                                </div>
+                            </button>
+                        `;
                     }).join('')}
                 </div>
             ` : `
                 <div class="rounded-xl bg-black/40 border border-white/[0.06] px-4 py-5 text-center">
-                    <p class="text-xs font-bold text-slate-300">No live or upcoming TV listings left for this window.</p>
+                    <p class="text-xs font-bold text-slate-300">No games scheduled for this date.</p>
                     <p class="text-[11px] text-slate-500 mt-0.5">Open the TV Grid to browse all channels or jump to tomorrow's schedule.</p>
                 </div>
             `}
@@ -485,13 +593,16 @@ function renderHomeView(skipFetchIfLoaded = false) {
         </div>
     `;
 
+    const cached = homeEventsCache.get(homeSelectedDate);
+    const isStale = !cached || (Date.now() - cached.fetchedAt) >= 60000;
     if (skipFetchIfLoaded && homeLoadedEvents.length) {
         renderHomeContentOnly();
-    } else if (!homeLoadedEvents.length && !homeLoading) {
+    } else if ((!homeLoadedEvents.length || (isStale && hasHomeLiveOrStartingGames())) && !homeLoading) {
         fetchHomeEventsForDate(homeSelectedDate, false);
     } else {
         renderHomeContentOnly();
     }
+    startHomeAutoRefreshIfNeeded();
     renderIcons();
 }
 
@@ -686,7 +797,7 @@ function renderHomeContentOnly() {
                             class="rs-card p-3 text-left flex flex-col gap-1.5 cursor-pointer">
                             <div class="flex items-center justify-between">
                                 <span class="text-sm font-black text-white">${highlightEscape(cfg.shortName)}</span>
-                                ${lv ? `<span class="rs-live-dot"></span>` : `<i data-lucide="${cfg.icon}" class="w-3.5 h-3.5 text-slate-500"></i>`}
+                                ${lv ? `<span class="rs-live-dot"></span>` : renderLeagueIcon(cfg.id, 'w-3.5 h-3.5 text-slate-400')}
                             </div>
                             <div class="text-[10px] font-semibold text-slate-400 truncate">${cnt ? `${cnt} game${cnt === 1 ? '' : 's'} today` : 'Open'}</div>
                         </button>

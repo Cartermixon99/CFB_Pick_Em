@@ -193,6 +193,28 @@ function getLeagueConfig(leagueId) {
     return LEAGUE_REGISTRY_MAP[String(leagueId || '').toUpperCase()] || LEAGUE_REGISTRY_MAP.CFB;
 }
 
+function renderLeagueIcon(leagueId, className = 'w-3.5 h-3.5') {
+    const id = String(leagueId || '').toUpperCase();
+    if (id === 'CFB') {
+        // Football
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true"><ellipse cx="12" cy="12" rx="9.5" ry="5.5" transform="rotate(-35 12 12)"/><path d="M9.5 14.5 14.5 9.5"/><path d="M10.5 11.5 12.5 13.5"/><path d="M12.5 9.5 14.5 11.5"/><path d="M8.5 13.5 10.5 15.5"/></svg>`;
+    }
+    if (id === 'CBB') {
+        // Basketball
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19"/><path d="M12 2.5v19"/><path d="M5.5 5.5a11 11 0 0 1 0 13"/><path d="M18.5 5.5a11 11 0 0 0 0 13"/></svg>`;
+    }
+    if (id === 'CBASE') {
+        // Baseball
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M6.5 4.8a9 9 0 0 1 0 14.4"/><path d="M17.5 4.8a9 9 0 0 0 0 14.4"/></svg>`;
+    }
+    if (id === 'NHL') {
+        // Hockey stick & puck
+        return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="${className}" aria-hidden="true"><path d="M19 3 9 18.5a2 2 0 0 1-1.7.9H4.5a1.5 1.5 0 0 1 0-3H7"/><circle cx="17.5" cy="19.5" r="1.5" fill="currentColor"/></svg>`;
+    }
+    const cfg = getLeagueConfig(id);
+    return `<i data-lucide="${cfg.icon || 'trophy'}" class="${className}"></i>`;
+}
+
 function getPickemLeagues() {
     return LEAGUE_REGISTRY.filter(l => l.hasPickemHub);
 }

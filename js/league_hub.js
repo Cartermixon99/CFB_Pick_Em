@@ -18,6 +18,92 @@ function dynJsStr(val) {
     return highlightEscape(String(val == null ? '' : val).replace(/\\/g, '\\\\').replace(/'/g, '&#39;').replace(/\r?\n/g, ' '));
 }
 
+const P4_CANONICAL_SET = new Set([
+    // SEC
+    'alabama', 'arkansas', 'auburn', 'florida', 'georgia', 'kentucky', 'lsu',
+    'ole miss', 'mississippi', 'mississippi state', 'missouri', 'oklahoma',
+    'south carolina', 'tennessee', 'texas', 'texas a&m', 'vanderbilt',
+    // Big Ten
+    'illinois', 'indiana', 'iowa', 'maryland', 'michigan', 'michigan state',
+    'minnesota', 'nebraska', 'northwestern', 'ohio state', 'oregon',
+    'penn state', 'purdue', 'rutgers', 'ucla', 'usc', 'washington', 'wisconsin',
+    // Big 12
+    'arizona', 'arizona state', 'baylor', 'byu', 'ucf', 'cincinnati',
+    'colorado', 'houston', 'iowa state', 'kansas', 'kansas state',
+    'oklahoma state', 'tcu', 'texas tech', 'utah', 'west virginia',
+    // ACC
+    'boston college', 'california', 'cal', 'clemson', 'duke', 'florida state',
+    'georgia tech', 'louisville', 'miami', 'miami (fl)', 'north carolina',
+    'nc state', 'north carolina state', 'notre dame', 'pitt', 'pittsburgh',
+    'smu', 'stanford', 'syracuse', 'virginia', 'virginia tech', 'wake forest',
+]);
+
+const CBB_2026_RANKED_EXTRA = new Set([
+    'uconn', 'connecticut',
+    "st. john's", "st. john's (ny)",
+    'utah state',
+    'gonzaga',
+    'creighton',
+    'memphis',
+    "saint mary's", "st. mary's",
+]);
+
+const CBASE_2026_FINAL_TOP25_EXTRA = new Set([
+    'troy',
+    'cal poly',
+    "st. john's",
+    'little rock', 'arkansas-little rock', 'ualr',
+    'oregon state',
+    'southern miss', 'southern mississippi',
+]);
+
+function isTeamPowerFour(teamObj) {
+    if (!teamObj) return false;
+    const candidates = [teamObj.shortName, teamObj.name]
+        .filter(Boolean)
+        .map(s => String(s).trim().toLowerCase());
+    return candidates.some(c => P4_CANONICAL_SET.has(c));
+}
+
+function isTeamInLeagueExtraTop25(leagueId, teamObj, liveRankings = []) {
+    if (!teamObj) return false;
+    const candidates = [teamObj.shortName, teamObj.name]
+        .filter(Boolean)
+        .map(s => String(s).trim().toLowerCase());
+    const extraSet = leagueId === 'CBB' ? CBB_2026_RANKED_EXTRA : (leagueId === 'CBASE' ? CBASE_2026_FINAL_TOP25_EXTRA : null);
+    if (extraSet && candidates.some(c => extraSet.has(c))) return true;
+    if (Array.isArray(liveRankings) && liveRankings.length) {
+        return liveRankings.some(r => {
+            const rn = String(r.shortName || r.team || '').trim().toLowerCase();
+            const rFull = String(r.team || '').trim().toLowerCase();
+            return candidates.some(c => c === rn || c === rFull);
+        });
+    }
+    return false;
+}
+
+function isDynamicGameEligibleForPicks(leagueId, game) {
+    if (!game) return false;
+    if (leagueId !== 'CBB' && leagueId !== 'CBASE') return true;
+    const homeRank = Number(game.home?.rank);
+    const awayRank = Number(game.away?.rank);
+    const isTop25 = (Number.isInteger(homeRank) && homeRank >= 1 && homeRank <= 25) ||
+                    (Number.isInteger(awayRank) && awayRank >= 1 && awayRank <= 25);
+    if (isTop25) return true;
+    const st = (typeof ensureDynamicLeagueState === 'function') ? ensureDynamicLeagueState(leagueId) : null;
+    const liveRanks = st?.rankings || [];
+    return isTeamPowerFour(game.home) ||
+           isTeamPowerFour(game.away) ||
+           isTeamInLeagueExtraTop25(leagueId, game.home, liveRanks) ||
+           isTeamInLeagueExtraTop25(leagueId, game.away, liveRanks);
+}
+
+function getDynamicPickableGames(leagueId, games) {
+    const arr = Array.isArray(games) ? games : [];
+    if (leagueId !== 'CBB' && leagueId !== 'CBASE') return arr;
+    return arr.filter(g => isDynamicGameEligibleForPicks(leagueId, g));
+}
+
 function getOrderedPickemLeagues() {
     const base = getPickemLeagues();
     const prio = (typeof getUserLeaguePriority === 'function') ? getUserLeaguePriority() : ['CFB', 'NFL', 'CBB', 'NBA', 'NHL', 'CBASE'];
@@ -51,7 +137,7 @@ function syncLeagueHubHeader(leagueId) {
                         return `
                             <button type="button" onclick="openLeagueHub('${l.id}', '${activeLeagueSubTab}')"
                                 class="min-h-[40px] px-3 rounded-full text-xs font-black tracking-wide flex items-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0 transition-all ${active ? 'bg-white text-black shadow-sm' : 'bg-[#1a1a1f] text-slate-300 hover:text-white border border-white/[0.08]'}">
-                                <i data-lucide="${l.icon}" class="w-3.5 h-3.5 ${active ? 'text-purple-600' : 'text-slate-400'}"></i>
+                                ${renderLeagueIcon(l.id, `w-3.5 h-3.5 ${active ? 'text-purple-600' : 'text-slate-400'}`)}
                                 <span>${highlightEscape(l.shortName)}</span>
                             </button>
                         `;
@@ -358,7 +444,8 @@ function renderDynamicPicksView(leagueId, root) {
     if (!games && !st.loading) {
         fetchLeagueSlateByDate(leagueId, st.activeDate, false).then(() => renderDynamicLeagueContent(leagueId));
     }
-    const list = games || [];
+    const list = getDynamicPickableGames(leagueId, games);
+    const isCollegeFiltered = (leagueId === 'CBB' || leagueId === 'CBASE');
     const pickedToday = list.filter(g => st.picks[g.gameKey]?.pick).length;
     const winsToday = list.filter(g => st.picks[g.gameKey]?.pick && gradeDynamicGamePick(st.picks[g.gameKey], st.gameLookup) === 'win').length;
     const lossesToday = list.filter(g => st.picks[g.gameKey]?.pick && gradeDynamicGamePick(st.picks[g.gameKey], st.gameLookup) === 'loss').length;
@@ -368,7 +455,10 @@ function renderDynamicPicksView(leagueId, root) {
             <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-purple-400">${highlightEscape(cfg.name)}</p>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-purple-400">${highlightEscape(cfg.name)}</p>
+                            ${isCollegeFiltered ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider text-amber-300">Power 4 &amp; Top 25</span>' : ''}
+                        </div>
                         <h2 class="text-lg sm:text-xl font-black text-white tracking-tight">Daily Pick 'Em</h2>
                     </div>
                     <div class="flex items-center gap-2">
@@ -475,7 +565,8 @@ function renderDynamicBonusView(leagueId, root) {
     if (!st.gamesByDate[cleanDate] && !st.loading) {
         fetchLeagueSlateByDate(leagueId, st.activeDate, false).then(() => renderDynamicLeagueContent(leagueId));
     }
-    const games = st.gamesByDate[cleanDate] || [];
+    const games = getDynamicPickableGames(leagueId, st.gamesByDate[cleanDate]);
+    const isCollegeFiltered = (leagueId === 'CBB' || leagueId === 'CBASE');
     const bank = calculateDynamicBankroll(leagueId);
 
     root.innerHTML = `
@@ -483,7 +574,10 @@ function renderDynamicBonusView(leagueId, root) {
             <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5 space-y-4">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                        <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400">${highlightEscape(cfg.name)} Sportsbook</p>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-amber-400">${highlightEscape(cfg.name)} Sportsbook</p>
+                            ${isCollegeFiltered ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[9px] font-black uppercase tracking-wider text-amber-300">Power 4 &amp; Top 25</span>' : ''}
+                        </div>
                         <h2 class="text-lg sm:text-xl font-black text-white">Bonus Bets &amp; Bankroll</h2>
                     </div>
                     <button type="button" onclick="syncDynamicLeagueToFirebase('${leagueId}', '${cfg.shortName} bonus bets saved!')" class="min-h-[40px] px-4 rounded-full bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold cursor-pointer">
@@ -553,8 +647,26 @@ function renderDynamicBonusView(leagueId, root) {
 }
 
 // ==========================================
-// 3. PLAYOFFS VIEW (LIVE POSTSEASON + PICK TRACKER)
+// 3. PLAYOFFS VIEW (LIVE POSTSEASON + INTERACTIVE PICKS)
 // ==========================================
+
+function makeDynamicPlayoffPick(leagueId, uid, side) {
+    const st = ensureDynamicLeagueState(leagueId);
+    const g = (st.postseasonGames || []).find(x => x.uid === uid);
+    if (!g) return;
+    if (g.statusState === 'in' || g.statusState === 'post' || Date.now() > g.startMs) {
+        if (typeof showSaveToast === 'function') showSaveToast('This playoff matchup is already locked.');
+        return;
+    }
+    const teamName = side === 'home' ? g.home.shortName : g.away.shortName;
+    if (st.playoffPicks[uid] === teamName) {
+        delete st.playoffPicks[uid];
+    } else {
+        st.playoffPicks[uid] = teamName;
+    }
+    syncDynamicLeagueToFirebase(leagueId, 'Playoff pick saved!');
+    renderDynamicPlayoffsView(leagueId, document.getElementById('section-dynamic-league'));
+}
 
 function renderDynamicPlayoffsView(leagueId, root) {
     const cfg = getLeagueConfig(leagueId);
@@ -567,6 +679,7 @@ function renderDynamicPlayoffsView(leagueId, root) {
 
     const favNames = (typeof getFavoriteTeamNamesList === 'function') ? getFavoriteTeamNamesList() : [];
     const games = st.postseasonGames || [];
+    const pickedCount = games.filter(g => st.playoffPicks?.[g.uid]).length;
 
     root.innerHTML = `
         <div class="space-y-4">
@@ -574,23 +687,47 @@ function renderDynamicPlayoffsView(leagueId, root) {
                 <div>
                     <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-purple-400">${highlightEscape(cfg.name)}</p>
                     <h2 class="text-lg sm:text-xl font-black text-white">${highlightEscape(cfg.playoffLabel)}</h2>
-                    <p class="text-xs text-slate-400 mt-0.5">Live postseason matchups, bracket status &amp; championship tracker</p>
+                    <p class="text-xs text-slate-400 mt-0.5">Live postseason matchups, interactive bracket picks &amp; championship tracker</p>
                 </div>
-                <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200 self-start">${games.length} Postseason Games</span>
+                <div class="flex items-center gap-2 self-start">
+                    <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/[0.08] text-xs font-bold text-slate-200">${pickedCount}/${games.length} Picked</span>
+                    <button type="button" onclick="openLeagueHub('${leagueId}', 'season')" class="min-h-[36px] px-3 rounded-full bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/35 text-xs font-bold text-purple-300 cursor-pointer">
+                        Futures Board →
+                    </button>
+                </div>
             </div>
 
             ${games.length ? `
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                    ${games.map(g => renderRealScoreCard(g, {
-                        isFavorite: (typeof getHomeFavMeta === 'function') ? getHomeFavMeta(g).isFav : false,
-                        favTeams: favNames,
-                        showLeaguePill: false,
-                    })).join('')}
+                    ${games.map(g => {
+                        const myPick = st.playoffPicks?.[g.uid] || '';
+                        const locked = g.statusState === 'in' || g.statusState === 'post' || Date.now() > g.startMs;
+                        const badgeHtml = myPick
+                            ? `<span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 font-bold text-[9px] shrink-0">Pick: ${highlightEscape(myPick)}</span>`
+                            : '';
+                        return `
+                            <div class="space-y-1.5">
+                                ${renderRealScoreCard(g, {
+                                    isFavorite: (typeof getHomeFavMeta === 'function') ? getHomeFavMeta(g).isFav : false,
+                                    favTeams: favNames,
+                                    showLeaguePill: false,
+                                    pickBadgeHtml: badgeHtml,
+                                })}
+                                ${!locked ? `
+                                    <div class="grid grid-cols-2 gap-1.5">
+                                        <button type="button" onclick="makeDynamicPlayoffPick('${leagueId}', '${g.uid}', 'away')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold border cursor-pointer truncate ${myPick === g.away.shortName ? 'bg-purple-600 text-white border-purple-500' : 'bg-[#121215] text-slate-300 border-white/[0.08] hover:bg-white/[0.06]'}">Pick ${highlightEscape(g.away.shortName)}</button>
+                                        <button type="button" onclick="makeDynamicPlayoffPick('${leagueId}', '${g.uid}', 'home')" class="py-1.5 px-2 rounded-lg text-[11px] font-bold border cursor-pointer truncate ${myPick === g.home.shortName ? 'bg-purple-600 text-white border-purple-500' : 'bg-[#121215] text-slate-300 border-white/[0.08] hover:bg-white/[0.06]'}">Pick ${highlightEscape(g.home.shortName)}</button>
+                                    </div>
+                                ` : ''}
+                            </div>
+                        `;
+                    }).join('')}
                 </div>
             ` : renderRealEmptyState(
                 `${cfg.playoffLabel} Not Active Yet`,
-                `Once ESPN posts ${cfg.shortName} postseason matchups (tournament brackets, play-in, or playoff series), they will appear here live with pick tracking.`,
-                'trophy'
+                `Once ESPN posts ${cfg.shortName} postseason matchups (tournament brackets, play-in, or playoff series), they will appear here live with interactive picks. In the meantime, lock in your champion on the Futures Board!`,
+                'trophy',
+                `<button type="button" onclick="openLeagueHub('${leagueId}', 'season')" class="min-h-[40px] px-4 rounded-full bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs cursor-pointer">Open ${highlightEscape(cfg.shortName)} Futures Board</button>`
             )}
         </div>
     `;
@@ -945,77 +1082,4 @@ function renderDynamicAccuracyView(leagueId, root) {
     renderIcons();
 }
 
-// ==========================================
-// 8. SEASON / FUTURES VIEW
-// ==========================================
-
-function saveDynamicFuture(leagueId, key, val) {
-    const st = ensureDynamicLeagueState(leagueId);
-    st.futuresPicks[key] = val;
-    syncDynamicLeagueToFirebase(leagueId, 'Future pick saved!');
-}
-
-function renderDynamicFuturesView(leagueId, root) {
-    const cfg = getLeagueConfig(leagueId);
-    const st = ensureDynamicLeagueState(leagueId);
-    const dir = ensureDynamicRankingsDirectory(leagueId);
-    const teamOptions = dir.map(t => t.name).sort();
-    const markets = cfg.id === 'CBB'
-        ? [
-            { key: 'champ', label: 'National Champion' },
-            { key: 'final4_1', label: 'Final Four Pick #1' },
-            { key: 'final4_2', label: 'Final Four Pick #2' },
-            { key: 'sec_champ', label: 'SEC Champion' },
-        ]
-        : cfg.id === 'CBASE'
-            ? [
-                { key: 'cws_champ', label: 'College World Series Champion' },
-                { key: 'omaha_darkhorse', label: 'Omaha Dark Horse' },
-                { key: 'sec_champ', label: 'SEC Baseball Champion' },
-            ]
-            : cfg.id === 'NBA'
-                ? [
-                    { key: 'champ', label: 'NBA Finals Champion' },
-                    { key: 'east', label: 'Eastern Conference Winner' },
-                    { key: 'west', label: 'Western Conference Winner' },
-                    { key: 'mvp', label: 'MVP Pick' },
-                ]
-                : [
-                    { key: 'champ', label: 'Stanley Cup Champion' },
-                    { key: 'east', label: 'Eastern Conference Winner' },
-                    { key: 'west', label: 'Western Conference Winner' },
-                    { key: 'presidents', label: 'Presidents\' Trophy Winner' },
-                ];
-
-    root.innerHTML = `
-        <div class="space-y-4">
-            <div class="bg-[#121215] border border-white/[0.08] rounded-2xl p-4 sm:p-5">
-                <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-purple-400">${highlightEscape(cfg.seasonLabel)}</p>
-                <h2 class="text-lg sm:text-xl font-black text-white">${highlightEscape(cfg.shortName)} Season Futures</h2>
-                <p class="text-xs text-slate-400 mt-0.5">Lock in your championship, conference, and award predictions for the full season.</p>
-            </div>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                ${markets.map(m => {
-                    const val = st.futuresPicks[m.key] || '';
-                    return `
-                        <div class="rs-card p-4 space-y-2">
-                            <label class="text-xs font-black uppercase tracking-wider text-slate-300">${highlightEscape(m.label)}</label>
-                            ${m.key === 'mvp' ? `
-                                <input type="text" value="${highlightEscape(val)}" placeholder="Enter player name..."
-                                    onchange="saveDynamicFuture('${leagueId}','${m.key}', this.value)"
-                                    class="w-full px-3 py-2.5 rounded-xl bg-black border border-white/[0.12] text-sm text-white">
-                            ` : `
-                                <select onchange="saveDynamicFuture('${leagueId}','${m.key}', this.value)"
-                                    class="w-full px-3 py-2.5 rounded-xl bg-black border border-white/[0.12] text-sm text-white cursor-pointer">
-                                    <option value="">Select team...</option>
-                                    ${teamOptions.map(name => `<option value="${highlightEscape(name)}" ${name === val ? 'selected' : ''}>${highlightEscape(name)}</option>`).join('')}
-                                </select>
-                            `}
-                        </div>
-                    `;
-                }).join('')}
-            </div>
-        </div>
-    `;
-    renderIcons();
-}
+// Futures Picks view is implemented in js/futures.js (renderDynamicFuturesView)
