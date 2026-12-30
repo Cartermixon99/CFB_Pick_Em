@@ -21,6 +21,7 @@
       "test_login.js",
       "scratch_script.js",
       "README.md",
+      "CHANGELOG.md",
       "GEMINI.md",
       "backups/**",
       "scripts/**",
